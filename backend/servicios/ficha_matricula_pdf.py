@@ -19,14 +19,14 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import (SimpleDocTemplate, Table, TableStyle, Paragraph,
-                                Spacer, Image, KeepTogether)
+                                Spacer, Image, KeepTogether, PageBreak)
 from xml.sax.saxutils import escape
 
 from models import (db, User, School, Course, Enrollment, StudentProfile,
                     StudentMedical, StudentFamilyMember, StudentAuthorization)
 
 VACIO = '—'
-MARGEN = 14 * mm
+MARGEN = 11 * mm
 ANCHO = A4[0] - 2 * MARGEN
 
 GRIS_TXT = colors.HexColor('#111827')
@@ -150,9 +150,9 @@ class _Estilos:
         self.primario_txt = _mix(primario, '#000000', 0.45) if _lum(primario) > 0.6 \
             else self.primario
         self.tinte = _mix(primario, '#FFFFFF', 0.90)
-        self.lbl = ParagraphStyle('lbl', fontName='Helvetica', fontSize=8, leading=9.6,
+        self.lbl = ParagraphStyle('lbl', fontName='Helvetica', fontSize=7.2, leading=8.4,
                                   textColor=GRIS_LBL)
-        self.val = ParagraphStyle('val', fontName='Helvetica', fontSize=11, leading=13.4,
+        self.val = ParagraphStyle('val', fontName='Helvetica', fontSize=9.6, leading=11.6,
                                   textColor=GRIS_TXT)
         self.val_b = ParagraphStyle('valb', parent=self.val, fontName='Helvetica-Bold')
         self.alerta = ParagraphStyle('alerta', parent=self.val, fontName='Helvetica-Bold',
@@ -162,9 +162,9 @@ class _Estilos:
                                   textColor=self.primario_txt)
         self.card = ParagraphStyle('card', fontName='Helvetica-Bold', fontSize=9.5, leading=11.5,
                                    textColor=self.primario_txt)
-        self.small = ParagraphStyle('small', fontName='Helvetica', fontSize=9.5, leading=11.8,
+        self.small = ParagraphStyle('small', fontName='Helvetica', fontSize=8.8, leading=10.8,
                                     textColor=GRIS_TXT)
-        self.small_g = ParagraphStyle('smallg', parent=self.small, fontSize=8.5, leading=10.4,
+        self.small_g = ParagraphStyle('smallg', parent=self.small, fontSize=7.9, leading=9.4,
                                       textColor=GRIS_LBL)
         self.chip = ParagraphStyle('chip', fontName='Helvetica-Bold', fontSize=8.5, leading=10,
                                    alignment=TA_CENTER)
@@ -210,7 +210,7 @@ def _chip(E, estado, ancho=25 * mm):
 def _seccion(E, titulo):
     """Barra delgada: acento de color a la izquierda, fondo tenue y título."""
     t = Table([['', Paragraph(escape(titulo.upper()), E.sec)]],
-              colWidths=[1.2 * mm, ANCHO - 1.2 * mm], rowHeights=[7.2 * mm])
+              colWidths=[1.2 * mm, ANCHO - 1.2 * mm], rowHeights=[6.2 * mm])
     t.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (0, 0), E.primario),
         ('BACKGROUND', (1, 0), (1, 0), E.tinte),
@@ -219,8 +219,8 @@ def _seccion(E, titulo):
         ('LEFTPADDING', (1, 0), (1, 0), 6),
         ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
     ]))
-    t.spaceBefore = 2.6 * mm
-    t.spaceAfter = 0.8 * mm
+    t.spaceBefore = 2.0 * mm
+    t.spaceAfter = 0.6 * mm
     return t
 
 
@@ -230,7 +230,7 @@ def _grilla(E, filas, ancho=ANCHO, cols=4):
     data, estilo = [], [
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 5), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('TOPPADDING', (0, 0), (-1, -1), 2.2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.6),
+        ('TOPPADDING', (0, 0), (-1, -1), 1.3), ('BOTTOMPADDING', (0, 0), (-1, -1), 1.5),
     ]
     for r, fila in enumerate(filas):
         celdas, c = [], 0
@@ -546,7 +546,9 @@ def build_ficha_pdf(student_id, year=None):
     story.append(KeepTogether([_seccion(E, 'Madre y padre'),
                                _par_cards(E, ('Madre', madre), ('Padre', padre))]))
 
-    # ── Salud
+    # ── Salud: la hoja 2 empieza aquí y siempre lleva las firmas
+    story.append(PageBreak())
+
     def prob(label, v):
         return (label, 'Sí' if v else 'No', 1, False, bool(v))
     salud = [
@@ -635,7 +637,7 @@ def build_ficha_pdf(student_id, year=None):
     lw = 70 * mm
 
     def linea(etq, nom):
-        return [Spacer(1, 13 * mm),
+        return [Spacer(1, 9 * mm),
                 Table([['']], colWidths=[lw], rowHeights=[1],
                       style=[('LINEABOVE', (0, 0), (-1, -1), 0.7, GRIS_TXT)]),
                 Paragraph(escape(etq), E.firma),
