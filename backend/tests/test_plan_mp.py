@@ -105,6 +105,11 @@ def test_admin_ve_su_plan_y_obtiene_link(client, headers, falso_mp):
     assert client.get('/api/payments/plan', headers=headers['profesor']).status_code == 403
     # Solo el admin se suscribe; el directivo ve pero no paga
     assert client.post('/api/payments/plan/suscribir', headers=headers['directivo']).status_code == 403
+    # Sin aceptar el acuerdo no hay suscripción
+    r = client.post('/api/payments/plan/suscribir', headers=headers['admin'])
+    assert r.status_code == 409 and r.get_json()['codigo'] == 'contrato_pendiente'
+    assert client.post('/api/payments/plan/contrato/aceptar', headers=headers['admin'],
+                       json={'nombre': 'Ana Admin', 'acepto': True}).status_code == 201
     r = client.post('/api/payments/plan/suscribir', headers=headers['admin'])
     assert r.status_code == 200, r.get_data(as_text=True)
     assert r.get_json()['init_point'].startswith('https://mp.test/')

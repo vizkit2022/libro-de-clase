@@ -14,7 +14,7 @@ from functools import wraps
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt
 
-from models import db, School, Subscription, SubscriptionPayment
+from models import db, School, Subscription, SubscriptionPayment, User
 from servicios import mercadopago as mp
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,48 @@ def ver_plan():
     return jsonify(plan_payload(school)), 200
 
 
+@payments_bp.route('/plan/contrato', methods=['GET'])
+@require_colegio()
+def ver_contrato():
+    """El acuerdo con el plan y la forma de pago de hoy, y si ya fue aceptado."""
+    from servicios import contrato as ct
+    school = School.query.get_or_404(get_jwt()['school_id'])
+    plan = ct.plan_acordado(school)
+    ultima = ct.aceptacion_vigente(school)
+    return jsonify({'version': ct.VERSION, 'plan': plan,
+                    'texto': ct.texto_contrato(school, plan),
+                    'aceptado': ultima is not None,
+                    'aceptacion': ultima.to_dict() if ultima else None}), 200
+
+
+@payments_bp.route('/plan/contrato/aceptar', methods=['POST'])
+@require_colegio(roles=('admin',))
+def aceptar_contrato():
+    """Body: {nombre, acepto: true}. Registra la aceptación del plan y forma de pago actuales."""
+    from datetime import datetime as _dt
+    from servicios import contrato as ct
+    from flask_jwt_extended import get_jwt_identity
+    school = School.query.get_or_404(get_jwt()['school_id'])
+    data = request.get_json(silent=True) or {}
+    nombre = ' '.join(str(data.get('nombre') or '').split())
+    if data.get('acepto') is not True:
+        return jsonify({'error': 'Marca la casilla para aceptar el acuerdo'}), 400
+    if not (3 <= len(nombre) <= 150):
+        return jsonify({'error': 'Escribe tu nombre completo'}), 400
+    plan = ct.plan_acordado(school)
+    if not plan['monto'] and not plan['uf']:
+        return jsonify({'error': 'Tu plan aún no tiene un valor definido. Escríbenos para activarlo.'}), 400
+    try:
+        uid = int(get_jwt_identity()) if get_jwt_identity() else None
+    except (TypeError, ValueError):
+        uid = None
+    usuario = db.session.get(User, uid) if uid else None
+    a = ct.registrar_aceptacion(school, nombre, usuario.email if usuario else None, uid,
+                                request.remote_addr, _dt.utcnow())
+    db.session.commit()
+    return jsonify({'aceptado': True, 'aceptacion': a.to_dict()}), 201
+
+
 @payments_bp.route('/plan/suscribir', methods=['POST'])
 @require_colegio(roles=('admin',))
 def suscribir():
@@ -118,6 +160,10 @@ def suscribir():
     if not school.plan_monto:
         return jsonify({'error': 'Tu colegio aún no tiene un plan asignado. '
                                  'Escríbenos para activarlo.'}), 400
+    from servicios.contrato import aceptacion_vigente
+    if not aceptacion_vigente(school):
+        return jsonify({'error': 'Antes de suscribirte, acepta el acuerdo de servicio '
+                                 'para este plan.', 'codigo': 'contrato_pendiente'}), 409
     if mp.suscripcion_vigente(school):
         return jsonify({'error': 'El colegio ya tiene una suscripción activa'}), 409
     try:

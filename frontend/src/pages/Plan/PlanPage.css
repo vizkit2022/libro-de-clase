@@ -41,3 +41,12 @@
   .pl-form { grid-template-columns: 1fr; }
   .pl-caja { padding: 16px; }
 }
+
+/* Acuerdo de servicio (aceptación en línea) */
+.pl-acuerdo { margin-top: 14px; padding-top: 12px; border-top: 1px solid #ECE8E3; }
+.pl-contrato-texto {
+  white-space: pre-wrap; max-height: 280px; overflow: auto; margin: 8px 0 12px;
+  background: #F7F6F4; border: 1px solid #ECE8E3; border-radius: 10px; padding: 12px 14px;
+  font-family: inherit; font-size: 13px; line-height: 1.55; color: #2B1B14;
+}
+.pl-acuerdo-ok { font-size: 13px; color: #5C463A; margin: 12px 0 0; }

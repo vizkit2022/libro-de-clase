@@ -1599,6 +1599,37 @@ from sqlalchemy.orm import Session as _SaSession
 _sa_event.listen(_SaSession, 'before_flush', _sync_enrollment_flags)
 
 
+class AceptacionContrato(db.Model):
+    """Aceptación en línea del acuerdo de suscripción por el admin del colegio.
+    Guarda una copia del texto y del plan/forma de pago que se aceptaron."""
+    __tablename__ = 'aceptaciones_contrato'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
+    version = db.Column(db.String(10), nullable=False)
+    plan_nombre = db.Column(db.String(100))
+    plan_monto = db.Column(db.Integer)
+    plan_uf = db.Column(db.Float)
+    plan_frecuencia = db.Column(db.String(10))
+    forma_pago = db.Column(db.String(100))
+    aceptado_por_nombre = db.Column(db.String(150), nullable=False)
+    aceptado_por_email = db.Column(db.String(200))
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    ip = db.Column(db.String(64))
+    texto = db.Column(db.Text, nullable=False)
+    huella = db.Column(db.String(64), nullable=False)   # sha256 del texto + datos de la firma
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'version': self.version, 'plan_nombre': self.plan_nombre,
+            'plan_monto': self.plan_monto, 'plan_uf': self.plan_uf,
+            'plan_frecuencia': self.plan_frecuencia, 'forma_pago': self.forma_pago,
+            'aceptado_por_nombre': self.aceptado_por_nombre,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'huella': self.huella,
+        }
+
+
 class PlanCatalogo(db.Model):
     """Planes que ofrece la plataforma. Al colegio se le copian los valores, así
     que cambiar el catálogo no le cambia el plan a nadie."""

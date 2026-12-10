@@ -43,6 +43,10 @@ export default function PlanPage() {
   const [error, setError] = useState('');
   const [yendo, setYendo] = useState(false);
   const [aviso, setAviso] = useState('');
+  const [contrato, setContrato] = useState(null);
+  const [firma, setFirma] = useState('');
+  const [acepto, setAcepto] = useState(false);
+  const [aceptando, setAceptando] = useState(false);
   const esAdmin = user?.role === 'admin';
 
   useEffect(() => {
@@ -64,6 +68,25 @@ export default function PlanPage() {
       }
     }).catch(e => setError(msgError(e, 'No se pudo cargar el plan')));
   }, []);
+
+  // El acuerdo se muestra solo al admin y solo si el colegio tiene un plan con valor
+  useEffect(() => {
+    if (!esAdmin || !datos?.plan?.monto) return;
+    axios.get('/api/payments/plan/contrato').then(r => setContrato(r.data)).catch(() => {});
+  }, [esAdmin, datos]);
+
+  const aceptarAcuerdo = async () => {
+    setAceptando(true); setError('');
+    try {
+      await axios.post('/api/payments/plan/contrato/aceptar', { nombre: firma, acepto: true });
+      const r = await axios.get('/api/payments/plan/contrato');
+      setContrato(r.data);
+      setAcepto(false); setFirma('');
+    } catch (e) {
+      setError(msgError(e, 'No se pudo registrar la aceptación del acuerdo'));
+    }
+    setAceptando(false);
+  };
 
   const suscribir = async () => {
     setYendo(true);
@@ -89,6 +112,8 @@ export default function PlanPage() {
   const porPeriodo = plan.frecuencia === 'anual' ? 'al año' : 'al mes';
   const puedeSuscribir = esAdmin && datos.mp_configurado && plan.monto
     && ['prueba', 'vencido', 'pausado'].includes(estado) && sub?.status !== 'authorized';
+  const pideAcuerdo = puedeSuscribir && contrato && !contrato.aceptado;
+  const suscribible = puedeSuscribir && contrato?.aceptado;
 
   return (
     <div className="pl">
@@ -167,7 +192,37 @@ export default function PlanPage() {
             </div>
           )}
 
-          {puedeSuscribir && (
+          {pideAcuerdo && (
+            <div className="pl-acuerdo">
+              <h3 className="pl-sub-tit">Acuerdo de servicio</h3>
+              <p className="pl-nota">
+                Antes de suscribirte, revisa y acepta el acuerdo para el plan <b>{contrato.plan.nombre || 'del colegio'}</b>,
+                con la forma de pago: {contrato.plan.forma_pago}.
+              </p>
+              <pre className="pl-contrato-texto">{contrato.texto}</pre>
+              <label className="ui-check">
+                <input type="checkbox" checked={acepto} disabled={aceptando}
+                  onChange={e => setAcepto(e.target.checked)} />
+                <span>Acepto el acuerdo de suscripción y términos del servicio para este plan y forma de pago.</span>
+              </label>
+              <div className="ui-campo" style={{ marginTop: 10 }}>
+                <label htmlFor="firma-acuerdo">Nombre de quien acepta (con facultad para obligar al colegio)</label>
+                <input id="firma-acuerdo" type="text" value={firma} maxLength={150}
+                  disabled={aceptando} onChange={e => setFirma(e.target.value)} />
+              </div>
+              <button type="button" className="ui-btn ui-btn-pri"
+                onClick={aceptarAcuerdo}
+                disabled={!acepto || firma.trim().length < 3 || aceptando}>
+                {aceptando ? 'Registrando…' : 'Aceptar acuerdo'}
+              </button>
+            </div>
+          )}
+          {suscribible && (
+            <p className="pl-acuerdo-ok">
+              Acuerdo aceptado por {contrato.aceptacion.aceptado_por_nombre} el {fecha(contrato.aceptacion.created_at)}.
+            </p>
+          )}
+          {suscribible && (
             <div className="pl-acciones">
               <p className="pl-nota">
                 Registras tu tarjeta en Mercado Pago y {plan.dias_prueba
