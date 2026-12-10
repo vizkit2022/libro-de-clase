@@ -205,6 +205,11 @@ export default function Layout() {
       <aside className="kv-lat">
         <div className="kv-lat-marca">
           <Marca tam={34} claro soloCampana={angosto} />
+          <button type="button" className="kv-achicar" onClick={alternarMenu}
+                  aria-label={angosto ? 'Agrandar menú' : 'Achicar menú'}
+                  title={angosto ? 'Agrandar menú' : 'Achicar menú'}>
+            <Icono nombre="menu" tam={17} />
+          </button>
         </div>
 
         {(() => {
@@ -288,9 +293,8 @@ export default function Layout() {
         <header className="kv-tope">
           <button className="kv-hamburguesa" onClick={alternarMenu}
                   aria-label="Menú"
-                  title={angosto ? 'Agrandar menú' : 'Achicar menú'}>
-            <span className="kv-ico-escritorio"><Icono nombre="barraLateral" tam={19} /></span>
-            <span className="kv-ico-movil"><Icono nombre="menu" tam={20} /></span>
+                  title="Menú">
+            <Icono nombre="menu" tam={20} />
           </button>
           <div className="kv-titulo">
             {seccion && <p>{seccion}</p>}

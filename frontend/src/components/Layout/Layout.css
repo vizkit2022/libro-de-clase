@@ -897,16 +897,24 @@ tr:hover td { background: #F7F6F4; }
 .kv-velo-menu { display: none; }
 
 .kv-hamburguesa:hover { background: var(--kv-sup); }
-.kv-ico-movil { display: none; }
-.kv-ico-escritorio, .kv-ico-movil { align-items: center; }
-.kv-ico-escritorio { display: inline-flex; transition: transform .2s; }
-.kv-app.menu-angosto .kv-ico-escritorio { transform: scaleX(-1); }
+
+/* Botón para achicar el menú: va junto al logo, solo en escritorio */
+.kv-achicar {
+  display: none; flex-shrink: 0; width: 32px; height: 32px; margin-left: auto;
+  align-items: center; justify-content: center; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .14); background: transparent; color: rgba(255, 255, 255, .72);
+  transition: background .15s, color .15s;
+}
+.kv-achicar:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 
 /* ── Menú angosto (solo íconos), en escritorio ─────────────────── */
 @media (min-width: 901px) {
   .kv-app { transition: grid-template-columns .2s; }
   .kv-app.menu-angosto { grid-template-columns: 72px 1fr; }
-  .menu-angosto .kv-lat-marca { justify-content: center; padding: 16px 0 14px; }
+  .kv-achicar { display: inline-flex; }
+  .kv-hamburguesa { display: none; }
+  .menu-angosto .kv-lat-marca { flex-direction: column; justify-content: center; gap: 10px; padding: 16px 0 14px; }
+  .menu-angosto .kv-achicar { margin-left: 0; }
   .menu-angosto .kv-lat-colegio { justify-content: center; padding: 12px 0; }
   .menu-angosto .kv-colegio-txt,
   .menu-angosto .kv-usuario-txt,
@@ -941,8 +949,6 @@ tr:hover td { background: #F7F6F4; }
     opacity: 0; pointer-events: none; transition: opacity .24s; z-index: 50;
   }
   .kv-app.menu-abierto .kv-velo-menu { opacity: 1; pointer-events: auto; }
-  .kv-ico-escritorio { display: none; }
-  .kv-ico-movil { display: inline-flex; }
   .kv-tope { padding: 0 18px; }
   .kv-cont { padding: 18px 18px 40px; }
 }
