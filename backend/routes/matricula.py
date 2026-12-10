@@ -589,14 +589,8 @@ def _slug(texto):
     return t or 'sin_dato'
 
 
-@matricula_bp.route('/alumnos/<int:student_id>/ficha.pdf', methods=['GET'])
-@jwt_required()
-@school_required
-def ficha_pdf(student_id):
-    """Ficha de matrícula oficial en PDF (servicios/ficha_matricula_pdf.py)."""
-    sid = _sid()
-    alumno = _alumno_del_colegio(student_id, sid)
-    year = request.args.get('year', type=int)
+def _ficha_pdf_de(alumno, sid, year=None):
+    """(pdf, nombre_archivo, curso) de la ficha de matrícula. Lanza si no se puede generar."""
     q = Enrollment.query.join(Course, Enrollment.course_id == Course.id)\
         .filter(Enrollment.student_id == alumno.id, Course.school_id == sid)
     if year:
@@ -606,23 +600,154 @@ def ficha_pdf(student_id):
         or (matriculas[0] if matriculas else None)
     if not year:
         year = e.year if e and e.year else date.today().year
+    from servicios.ficha_matricula_pdf import build_ficha_pdf
+    pdf = build_ficha_pdf(alumno.id, year)
+    curso = e.course.name if e and e.course else None
+    nombre = f'ficha_matricula_{_slug(curso or "sin_curso")}_{_slug(alumno.last_name)}.pdf'
+    return pdf, nombre, curso, year
+
+
+@matricula_bp.route('/alumnos/<int:student_id>/ficha.pdf', methods=['GET'])
+@jwt_required()
+@school_required
+def ficha_pdf(student_id):
+    """Ficha de matrícula oficial en PDF (servicios/ficha_matricula_pdf.py)."""
+    sid = _sid()
+    alumno = _alumno_del_colegio(student_id, sid)
     try:
-        from servicios.ficha_matricula_pdf import build_ficha_pdf
-    except ImportError:
-        return jsonify({'error': 'La ficha de matrícula en PDF aún no está disponible'}), 503
-    try:
-        pdf = build_ficha_pdf(alumno.id, year)
+        pdf, nombre, _c, _y = _ficha_pdf_de(alumno, sid, request.args.get('year', type=int))
     except Exception as ex:  # noqa: BLE001
         db.session.rollback()
         print(f'[ficha.pdf] error al generar la ficha del alumno {alumno.id}: {ex!r}')
         return jsonify({'error': 'No se pudo generar la ficha de matrícula en PDF'}), 500
-    curso = e.course.name if e and e.course else 'sin_curso'
-    nombre = f'ficha_matricula_{_slug(curso)}_{_slug(alumno.last_name)}.pdf'
     return Response(pdf, mimetype='application/pdf', headers={
         'Content-Disposition': f'attachment; filename="{nombre}"',
         'Content-Length': str(len(pdf)),
         'Cache-Control': 'private, no-store',
     })
+
+
+# ── Envío de la ficha por correo ────────────────────────────────────────────
+# Solo a correos que ya están en la ficha del alumno (familiares y apoderados
+# con cuenta): así nadie puede usar el botón para mandar datos de un alumno a
+# una dirección cualquiera.
+
+_RE_CORREO = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+
+def _correos_del_alumno(alumno):
+    """[{clave, nombre, parentesco, email, titular}] sin repetir correos."""
+    from models import StudentFamilyMember, StudentGuardian
+    out, vistos = [], set()
+
+    def agregar(clave, nombre, parentesco, email, titular=False):
+        e = (email or '').strip()
+        if not e or not _RE_CORREO.match(e) or e.lower() in vistos:
+            return
+        if e.lower().endswith('.local') or e.lower().endswith('.invalid'):
+            return  # cuentas sin buzón real
+        vistos.add(e.lower())
+        out.append({'clave': clave, 'nombre': nombre, 'parentesco': parentesco,
+                    'email': e, 'titular': titular})
+
+    fam = StudentFamilyMember.query.filter_by(student_id=alumno.id) \
+        .order_by(StudentFamilyMember.id).all()
+    fam.sort(key=lambda m: {'titular': 0, 'suplente': 1}.get(m.guardian_role, 2))
+    for m in fam:
+        par = m.relationship_other if m.relationship == 'Otro' and m.relationship_other \
+            else m.relationship
+        etiqueta = par or 'Familiar'
+        if m.guardian_role == 'titular':
+            etiqueta += ' · apoderado titular'
+        elif m.guardian_role == 'suplente':
+            etiqueta += ' · apoderado suplente'
+        agregar(f'f{m.id}', m.full_name, etiqueta, m.email, m.guardian_role == 'titular')
+        if m.user is not None:
+            agregar(f'f{m.id}u', m.full_name, etiqueta + ' (cuenta)', m.user.email,
+                    m.guardian_role == 'titular')
+    for g in StudentGuardian.query.filter_by(student_id=alumno.id).all():
+        if g.guardian is not None:
+            agregar(f'g{g.id}', f'{g.guardian.first_name} {g.guardian.last_name}'.strip(),
+                    g.relationship or 'Apoderado', g.guardian.email)
+    return out
+
+
+@matricula_bp.route('/alumnos/<int:student_id>/correos', methods=['GET'])
+@jwt_required()
+@school_required
+def correos_alumno(student_id):
+    from servicios.correo import correo_configurado
+    alumno = _alumno_del_colegio(student_id, _sid())
+    return jsonify({'correos': _correos_del_alumno(alumno),
+                    'configurado': correo_configurado()}), 200
+
+
+@matricula_bp.route('/alumnos/<int:student_id>/enviar-ficha', methods=['POST'])
+@jwt_required()
+@school_required
+def enviar_ficha(student_id):
+    """Body: {clave, comprobante: bool, year}. Envía la ficha (y opcionalmente el
+    comprobante) como PDF adjunto al correo elegido de la ficha del alumno."""
+    from html import escape as h
+    from models import School
+    from servicios.correo import correo_configurado, enviar_correo
+
+    sid = _sid()
+    alumno = _alumno_del_colegio(student_id, sid)
+    data = request.get_json(silent=True) or {}
+    if not correo_configurado():
+        return jsonify({'error': 'El envío de correos no está configurado en la plataforma'}), 503
+    destino = next((c for c in _correos_del_alumno(alumno) if c['clave'] == data.get('clave')), None)
+    if destino is None:
+        return jsonify({'error': 'Elige un correo de la ficha del alumno'}), 400
+
+    year = data.get('year')
+    try:
+        year = int(year) if year else None
+    except (TypeError, ValueError):
+        year = None
+    try:
+        pdf, nombre_pdf, curso, year = _ficha_pdf_de(alumno, sid, year)
+        adjuntos = [(nombre_pdf, pdf)]
+        if data.get('comprobante'):
+            from servicios.ficha_matricula_pdf import build_comprobante_pdf
+            adjuntos.append((f'comprobante_matricula_{year}_{_slug(alumno.last_name)}.pdf',
+                             build_comprobante_pdf(alumno.id, year)))
+    except Exception as ex:  # noqa: BLE001
+        db.session.rollback()
+        print(f'[enviar-ficha] error al generar los PDF del alumno {alumno.id}: {ex!r}')
+        return jsonify({'error': 'No se pudo generar la ficha de matrícula'}), 500
+
+    colegio = db.session.get(School, sid)
+    nom_col = colegio.name if colegio else 'El colegio'
+    alumno_nom = f'{alumno.first_name} {alumno.last_name}'.strip()
+    docs = 'la ficha de matrícula' + (' y el comprobante de matrícula' if len(adjuntos) > 1 else '')
+    asunto = f'Ficha de matrícula {year} · {alumno_nom}'
+    texto = (f'Hola {destino["nombre"]}:\n\n{nom_col} te envía {docs} de {alumno_nom}'
+             f'{" (" + curso + ")" if curso else ""} para el año {year}. Van adjuntos en PDF.\n\n'
+             'Revisa que los datos estén correctos. Si algo no coincide, responde este correo '
+             'o avisa en el colegio.\n\n' + nom_col)
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#111827">
+  <p style="font-size:15px">Hola {h(destino['nombre'])}:</p>
+  <p style="font-size:14px;line-height:1.5">{h(nom_col)} te envía {docs} de
+    <b>{h(alumno_nom)}</b>{(' (' + h(curso) + ')') if curso else ''} para el año {year}.
+    Van adjuntos en PDF.</p>
+  <p style="font-size:14px;line-height:1.5">Revisa que los datos estén correctos. Si algo no
+    coincide, responde este correo o avisa en el colegio.</p>
+  <p style="font-size:14px;color:#4b5563">{h(nom_col)}</p>
+</div>"""
+    ok = enviar_correo(destino['email'], asunto, html, texto, adjuntos=adjuntos,
+                       responder_a=(colegio.email if colegio and colegio.email else None))
+    if not ok:
+        return jsonify({'error': 'El servicio de correo no aceptó el envío. Intenta de nuevo.'}), 502
+    try:
+        log_student_event(alumno.id, 'ficha_enviada',
+                          f'Ficha de matrícula {year} enviada por correo a {destino["email"]}',
+                          sid, year=year, user_id=_uid())
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+    return jsonify({'enviado_a': destino['email'], 'adjuntos': len(adjuntos)}), 200
 
 
 @matricula_bp.route('/alumnos/<int:student_id>/comprobante.pdf', methods=['GET'])

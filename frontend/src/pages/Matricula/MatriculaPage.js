@@ -87,6 +87,90 @@ function MenuFila({ children, etiqueta }) {
 }
 
 // ── Modal de una acción sobre la matrícula ──────────────────────────
+// ── Enviar la ficha por correo ──────────────────────────────────────────
+// Solo a correos que ya están en la ficha del alumno (familia o apoderados).
+function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
+  const [datos, setDatos] = useState(null);
+  const [clave, setClave] = useState('');
+  const [comprobante, setComprobante] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    axios.get(`/api/matricula/alumnos/${alumno.id}/correos`)
+      .then(r => {
+        setDatos(r.data);
+        const pri = r.data.correos.find(c => c.titular) || r.data.correos[0];
+        if (pri) setClave(pri.clave);
+      })
+      .catch(e => setError(msgError(e, 'No se pudieron cargar los correos de la familia')));
+  }, [alumno.id]);
+
+  const enviar = async () => {
+    setEnviando(true); setError('');
+    try {
+      const r = await axios.post(`/api/matricula/alumnos/${alumno.id}/enviar-ficha`,
+        { clave, comprobante, year });
+      onEnviado(r.data.enviado_a);
+    } catch (e) {
+      setError(msgError(e, 'No se pudo enviar la ficha'));
+      setEnviando(false);
+    }
+  };
+
+  const correos = datos?.correos || [];
+  const listo = datos && datos.configurado && correos.length > 0;
+
+  return (
+    <Modal titulo="Enviar ficha por correo" ancho={500} ocupado={enviando} onClose={onClose}
+      subtitulo={`Ficha de matrícula ${year} de ${nombreDe(alumno)}, como PDF adjunto.`}
+      pie={<>
+        <button type="button" className="ui-btn" onClick={onClose} disabled={enviando}>Cancelar</button>
+        <button type="button" className="ui-btn ui-btn-pri" onClick={enviar}
+          disabled={!listo || !clave || enviando}>
+          <Icono nombre="correo" tam={14} /> {enviando ? 'Enviando…' : 'Enviar'}
+        </button>
+      </>}>
+      {!datos && !error && <p className="ui-vacio">Cargando correos…</p>}
+      {datos && !datos.configurado && (
+        <div className="ui-aviso ui-aviso-alerta">
+          El envío de correos no está activado en la plataforma. Mientras tanto, usa
+          «Ficha» para descargarla.
+        </div>
+      )}
+      {datos && datos.configurado && !correos.length && (
+        <div className="ui-aviso ui-aviso-alerta">
+          La ficha de este alumno no tiene correos de apoderados ni familiares.
+          Agrega uno en la ficha del alumno y vuelve a intentarlo.
+        </div>
+      )}
+      {listo && (
+        <>
+          <p className="mt-texto" style={{ marginBottom: 8 }}>¿A quién se la envías?</p>
+          <div className="mt-correos" role="radiogroup" aria-label="Correo de destino">
+            {correos.map(c => (
+              <label key={c.clave} className={`mt-correo${clave === c.clave ? ' on' : ''}`}>
+                <input type="radio" name="correo" checked={clave === c.clave}
+                  onChange={() => setClave(c.clave)} disabled={enviando} />
+                <span>
+                  <b>{c.nombre}</b> <i>{c.parentesco}</i>
+                  <small>{c.email}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+          <label className="ui-check" style={{ marginTop: 6 }}>
+            <input type="checkbox" checked={comprobante} disabled={enviando}
+              onChange={e => setComprobante(e.target.checked)} />
+            <span>Adjuntar también el comprobante de matrícula y la encuesta de religión</span>
+          </label>
+        </>
+      )}
+      {error && <div className="ui-aviso ui-aviso-peligro">{error}</div>}
+    </Modal>
+  );
+}
+
 function ModalAccion({ accion, curso, cursos, year, onClose, onHecho }) {
   const { tipo, alumno: a } = accion;
   const [fecha, setFecha] = useState(hoyISO());
@@ -257,6 +341,7 @@ export default function MatriculaPage() {
   const [nuevo, setNuevo] = useState(null);
   const [accion, setAccion] = useState(null);       // { tipo, alumno }
   const [historial, setHistorial] = useState(null); // alumno
+  const [enviarA, setEnviarA] = useState(null);     // alumno cuya ficha se envía por correo
   const [previa, setPrevia] = useState(null);
   const [subiendo, setSubiendo] = useState(false);
   const [aplicando, setAplicando] = useState(false);
@@ -618,6 +703,14 @@ export default function MatriculaPage() {
                           onClick={() => imprimirPdf(a, 'ficha')}>
                           <Icono nombre="imprimir" tam={14} /> <span className="mt-btn-txt">Ficha</span>
                         </button>
+                        {puedeEditar && (
+                          <button type="button" className="ui-btn ui-btn-sm"
+                            title="Enviar la ficha de matrícula por correo al apoderado o a un familiar"
+                            aria-label={`Enviar ficha de ${nombreDe(a)} por correo`}
+                            onClick={() => setEnviarA(a)}>
+                            <Icono nombre="correo" tam={14} /> <span className="mt-btn-txt">Enviar</span>
+                          </button>
+                        )}
                         {a.estado === 'por_confirmar' && !soloLectura && (
                           <>
                             <button type="button" className="ui-btn ui-btn-sm ui-btn-ok"
@@ -638,6 +731,11 @@ export default function MatriculaPage() {
                           <button type="button" role="menuitem" onClick={() => imprimirPdf(a, 'comprobante')}>
                             <Icono nombre="imprimir" tam={15} /> Comprobante + religión
                           </button>
+                          {puedeEditar && (
+                            <button type="button" role="menuitem" onClick={() => setEnviarA(a)}>
+                              <Icono nombre="correo" tam={15} /> Enviar ficha por correo
+                            </button>
+                          )}
                           <button type="button" role="menuitem" onClick={() => setHistorial(a)}>
                             <Icono nombre="historial" tam={15} /> Historial
                           </button>
@@ -679,6 +777,11 @@ export default function MatriculaPage() {
       {accion && (
         <ModalAccion accion={accion} curso={detalle?.curso} cursos={cursos} year={year}
           onClose={() => setAccion(null)} onHecho={terminarAccion} />
+      )}
+
+      {enviarA && (
+        <ModalEnviarFicha alumno={enviarA} year={year} onClose={() => setEnviarA(null)}
+          onEnviado={(correo) => { setEnviarA(null); aviso(`Ficha enviada a ${correo}`); }} />
       )}
 
       {historial && (

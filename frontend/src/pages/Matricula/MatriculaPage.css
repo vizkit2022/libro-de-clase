@@ -130,3 +130,16 @@
   .mt-cab > div:first-child { flex: 1 1 100% !important; }
   .mt-cab .ui-btn, .mt-cab label { font-size: 13px; }
 }
+
+/* Ventana "Enviar ficha por correo" */
+.mt-correos { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.mt-correo {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; cursor: pointer;
+  border: 1px solid #ECE8E3; border-radius: 10px; transition: border-color .15s, background .15s;
+}
+.mt-correo:hover { background: #F7F6F4; }
+.mt-correo.on { border-color: var(--color-primary, #2B1B14); background: #FFF8EE; }
+.mt-correo input { margin-top: 3px; }
+.mt-correo b { font-size: 13.5px; color: #2B1B14; }
+.mt-correo i { font-style: normal; font-size: 12px; color: #9C8A7E; margin-left: 4px; }
+.mt-correo small { display: block; font-size: 12.5px; color: #5C463A; margin-top: 1px; word-break: break-all; }

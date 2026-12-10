@@ -25,6 +25,7 @@ const TRAZOS = {
   cohete: <><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.74-.84.73-2.1-.08-2.9a2.05 2.05 0 0 0-2.92-.1z" /><path d="M12 15 9 12a11 11 0 0 1 2-3.5C13.2 5.7 16.5 4 21 4c0 4.5-1.7 7.8-4.5 10a11 11 0 0 1-3.5 2z" /><path d="M9 12H5s.5-2.3 1.7-3.2C8 7.8 11 8 11 8" /></>,
   salir: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></>,
   menu: <><path d="M3 6h18M3 12h18M3 18h18" /></>,
+  correo: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
   barraLateral: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path d="m15 10-2 2 2 2" /></>,
   alerta: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,
   candado: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,

@@ -194,3 +194,37 @@ test('profesor solo lee', async () => {
   expect(screen.queryByRole('button', { name: /confirmar todos/i })).toBeNull();
   expect(screen.queryByRole('button', { name: /agregar alumno/i })).toBeNull();
 });
+
+test('envía la ficha por correo al familiar elegido, con el comprobante', async () => {
+  const getBase = axios.get.getMockImplementation();
+  axios.get.mockImplementation((url) => {
+    if (/\/alumnos\/101\/correos/.test(url)) {
+      return Promise.resolve({ data: { configurado: true, correos: [
+        { clave: 'f1', nombre: 'Marta Activa', parentesco: 'Madre · apoderado titular', email: 'marta@example.com', titular: true },
+        { clave: 'f2', nombre: 'Jorge Activa', parentesco: 'Padre', email: 'jorge@example.com', titular: false },
+      ] } });
+    }
+    return getBase(url);
+  });
+  axios.post.mockImplementation(() => Promise.resolve({ data: { enviado_a: 'jorge@example.com', adjuntos: 2 } }));
+
+  renderPage();
+  await screen.findByText(/Activa, Ana/);
+  await userEvent.click(screen.getByRole('button', { name: /Enviar ficha de Ana Activa por correo/ }));
+  const dialogo = await screen.findByRole('dialog', { name: 'Enviar ficha por correo' });
+  expect(await within(dialogo).findByText('marta@example.com')).toBeInTheDocument();
+  expect(within(dialogo).getAllByRole('radio')[0]).toBeChecked();   // titular elegido de entrada
+
+  await userEvent.click(within(dialogo).getAllByRole('radio')[1]);
+  await userEvent.click(within(dialogo).getByRole('button', { name: /Enviar/ }));
+  await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
+    '/api/matricula/alumnos/101/enviar-ficha', { clave: 'f2', comprobante: true, year: 2027 }));
+  expect(await screen.findByText(/Ficha enviada a jorge@example.com/)).toBeInTheDocument();
+});
+
+test('el profesor no ve el botón de enviar ficha', async () => {
+  mockAuth.user = { id: 2, role: 'profesor', first_name: 'P', last_name: 'R' };
+  renderPage();
+  await screen.findByText(/Activa, Ana/);
+  expect(screen.queryByRole('button', { name: /Enviar ficha de/ })).not.toBeInTheDocument();
+});

@@ -15,6 +15,7 @@ export const EVENTOS = {
   egreso:          { et: 'Egreso',                icono: 'birrete',  col: '#8A2846', bg: '#FCE4EC' },
   reincorporacion: { et: 'Reincorporación',       icono: 'deshacer', col: '#1F5E43', bg: '#DDF0E6' },
   ficha_editada:   { et: 'Ficha editada',         icono: 'lapiz',    col: '#5C463A', bg: '#F3F0EC' },
+  ficha_enviada:   { et: 'Ficha enviada por correo', icono: 'correo', col: '#1D4F70', bg: '#E3F1FA' },
 };
 
 function fmtFechaHora(v) {
