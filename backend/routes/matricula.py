@@ -625,6 +625,29 @@ def ficha_pdf(student_id):
     })
 
 
+@matricula_bp.route('/alumnos/<int:student_id>/comprobante.pdf', methods=['GET'])
+@jwt_required()
+@school_required
+def comprobante_pdf(student_id):
+    """Comprobante de matrícula + opción de clases de religión, en una sola hoja."""
+    sid = _sid()
+    alumno = _alumno_del_colegio(student_id, sid)
+    year = request.args.get('year', type=int)
+    try:
+        from servicios.ficha_matricula_pdf import build_comprobante_pdf
+        pdf = build_comprobante_pdf(alumno.id, year)
+    except Exception as ex:  # noqa: BLE001
+        db.session.rollback()
+        print(f'[comprobante.pdf] error con el alumno {alumno.id}: {ex!r}')
+        return jsonify({'error': 'No se pudo generar el comprobante de matrícula'}), 500
+    nombre = f'comprobante_matricula_{year or ""}_{_slug(alumno.last_name)}.pdf'
+    return Response(pdf, mimetype='application/pdf', headers={
+        'Content-Disposition': f'inline; filename="{nombre}"',
+        'Content-Length': str(len(pdf)),
+        'Cache-Control': 'private, no-store',
+    })
+
+
 def _buscar_alumno(sid, nombre, apellido):
     """Busca por nombre y apellido normalizados, como pidió el colegio."""
     objetivo = clave_nombre(nombre, apellido)

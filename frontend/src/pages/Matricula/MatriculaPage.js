@@ -343,6 +343,33 @@ export default function MatriculaPage() {
     } catch (e) { aviso(e.message || 'No se pudo descargar la ficha', 'err'); }
   };
 
+  // Abre un PDF del alumno en otra pestaña, listo para imprimir (comprobante o ficha).
+  // La pestaña se abre antes de pedir el PDF para que el navegador no la bloquee.
+  const imprimirPdf = async (a, doc) => {
+    const ventana = window.open('', '_blank');
+    if (ventana) ventana.document.write('<p style="font-family:sans-serif;padding:24px">Preparando documento…</p>');
+    try {
+      const r = await axios.get(`/api/matricula/alumnos/${a.id}/${doc}.pdf?year=${year}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([r.data], { type: 'application/pdf' }));
+      if (ventana) ventana.location.href = url;
+      else {
+        // Pestaña bloqueada por el navegador: se descarga para no salir del sistema
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${doc}_matricula_${year}_${(a.apellido || 'alumno').split(' ')[0]}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      if (ventana) ventana.close();
+      let msg = doc === 'ficha' ? 'No se pudo generar la ficha' : 'No se pudo generar el comprobante';
+      try { msg = JSON.parse(await e.response.data.text()).error || msg; } catch { /* sin detalle */ }
+      aviso(msg, 'err');
+    }
+  };
+
   // ── Importación ───────────────────────────────────────────────────
   const subirPlanilla = async (archivo) => {
     if (!archivo) return;
@@ -567,6 +594,18 @@ export default function MatriculaPage() {
                         {a.motivo_retiro && <small className="mt-motivo" title={a.motivo_retiro}>{a.motivo_retiro}</small>}
                       </td>
                       <td className="mt-acc">
+                        <button type="button" className="ui-btn ui-btn-sm"
+                          title="Imprimir comprobante de matrícula y opción de religión (una hoja)"
+                          aria-label={`Imprimir comprobante de ${nombreDe(a)}`}
+                          onClick={() => imprimirPdf(a, 'comprobante')}>
+                          <Icono nombre="imprimir" tam={14} /> Comprobante
+                        </button>
+                        <button type="button" className="ui-btn ui-btn-sm"
+                          title="Imprimir ficha de matrícula completa"
+                          aria-label={`Imprimir ficha de matrícula de ${nombreDe(a)}`}
+                          onClick={() => imprimirPdf(a, 'ficha')}>
+                          <Icono nombre="imprimir" tam={14} /> Ficha
+                        </button>
                         {a.estado === 'por_confirmar' && !soloLectura && (
                           <>
                             <button type="button" className="ui-btn ui-btn-sm ui-btn-ok"
@@ -583,6 +622,9 @@ export default function MatriculaPage() {
                           </Link>
                           <button type="button" role="menuitem" onClick={() => bajarFicha(a)}>
                             <Icono nombre="bajar" tam={15} /> Descargar ficha (PDF)
+                          </button>
+                          <button type="button" role="menuitem" onClick={() => imprimirPdf(a, 'comprobante')}>
+                            <Icono nombre="imprimir" tam={15} /> Comprobante + religión
                           </button>
                           <button type="button" role="menuitem" onClick={() => setHistorial(a)}>
                             <Icono nombre="historial" tam={15} /> Historial

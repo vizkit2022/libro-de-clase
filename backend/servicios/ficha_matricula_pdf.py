@@ -346,7 +346,7 @@ def _par_cards(E, a, b):
 
 # ── Encabezado y pie ────────────────────────────────────────────────────────
 
-def _encabezado(E, school, year, curso, profile, en, estado):
+def _encabezado(E, school, year, curso, profile, en, estado, titulo='Ficha de Matrícula'):
     from routes.carga_academica import _logo_flowable
 
     nombre = school.name if school else 'Colegio'
@@ -366,7 +366,7 @@ def _encabezado(E, school, year, curso, profile, en, estado):
         logo.drawHeight *= esc
     w_logo = (logo.drawWidth + 4 * mm) if logo is not None else 0
     w_der = 78 * mm
-    der = [Paragraph(escape(f'Ficha de Matrícula {year}' if year else 'Ficha de Matrícula'),
+    der = [Paragraph(escape(f'{titulo} {year}' if year else titulo),
                      E.titulo)]
     celdas = [logo, izq, der] if logo is not None else [izq, der]
     anchos = ([w_logo] if logo is not None else []) + [ANCHO - w_logo - w_der, w_der]
@@ -653,6 +653,172 @@ def build_ficha_pdf(student_id, year=None):
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
                             topMargin=MARGEN, bottomMargin=MARGEN + 4 * mm,
                             title=f'Ficha de Matrícula {year} — {nombre}',
+                            author=school.name if school else '')
+    doc.build(story, canvasmaker=_make_canvas(E, school.name if school else '',
+                                              hoy.strftime('%d-%m-%Y')))
+    return buf.getvalue()
+
+
+# ── Comprobante de matrícula + opción de religión (1 hoja) ─────────────────
+
+def _casilla(marcada, lado=4.2 * mm):
+    st = ParagraphStyle('x', fontName='Helvetica-Bold', fontSize=10, leading=10,
+                        alignment=TA_CENTER, textColor=GRIS_TXT)
+    t = Table([[Paragraph('X' if marcada else '', st)]], colWidths=[lado], rowHeights=[lado])
+    t.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.9, GRIS_TXT),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+    ]))
+    return t
+
+
+def _firmas(E, izq, der):
+    lw = 70 * mm
+
+    def linea(etq, nom):
+        return [Spacer(1, 14 * mm),
+                Table([['']], colWidths=[lw], rowHeights=[1],
+                      style=[('LINEABOVE', (0, 0), (-1, -1), 0.7, GRIS_TXT)]),
+                Paragraph(escape(etq), E.firma),
+                Paragraph(escape(nom) if nom else '&nbsp;', E.firma)]
+    t = Table([[linea(*izq), '', linea(*der)]],
+              colWidths=[(ANCHO - 20 * mm) / 2, 20 * mm, (ANCHO - 20 * mm) / 2])
+    t.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    return t
+
+
+def build_comprobante_pdf(student_id, year=None):
+    """Una sola hoja A4: comprobante de matrícula del año + declaración de opción
+    de clases de religión (Decreto 924/1983), con los datos ya completados."""
+    alumno = db.session.get(User, student_id)
+    if alumno is None:
+        raise ValueError('Alumno no encontrado')
+
+    school = db.session.get(School, alumno.school_id) if alumno.school_id else None
+    profile = StudentProfile.query.filter_by(student_id=student_id).first()
+    familia = StudentFamilyMember.query.filter_by(student_id=student_id) \
+        .order_by(StudentFamilyMember.id).all()
+    auths = StudentAuthorization.query.filter_by(student_id=student_id).all()
+
+    try:
+        year = int(year) if year else None
+    except (TypeError, ValueError):
+        year = None
+    en = _matricula(student_id, year)
+    curso = db.session.get(Course, en.course_id) if en is not None else None
+    if year is None:
+        year = (en.year if en is not None and en.year else None) or \
+            (curso.year if curso is not None and curso.year else None) or date.today().year
+    estado = _estado_matricula(en, profile)
+
+    E = _Estilos(_hex(getattr(school, 'primary_color', None)))
+    hoy = date.today()
+    P = profile or StudentProfile()
+    nombre = ' '.join(x for x in [alumno.first_name, alumno.last_name] if x)
+    colegio = school.name if school else 'el establecimiento'
+    curso_nom = curso.name if curso else None
+
+    texto = ParagraphStyle('texto', parent=E.val, fontSize=10.5, leading=15)
+
+    story = _encabezado(E, school, year, curso, profile, en, estado,
+                        titulo='Comprobante de Matrícula')
+    story.append(Spacer(1, 2 * mm))
+
+    # ── Estudiante
+    f_nac = _fecha(alumno.birth_date)
+    edad = _edad(alumno.birth_date, hoy)
+    if f_nac and edad is not None:
+        f_nac = f'{f_nac}  ({edad} años)'
+    story.append(_seccion(E, 'Datos del estudiante'))
+    story.append(_grilla(E, [
+        [('Apellidos', alumno.last_name, 2, True), ('Nombres', alumno.first_name, 2, True)],
+        [('N° identificación', alumno.rut), ('Fecha de nacimiento', f_nac),
+         ('Nacionalidad', P.nationality), ('Curso ' + str(year), curso_nom, 1, True)],
+        [('Dirección', alumno.address, 2), ('Comuna', P.comuna),
+         ('Colegio de procedencia', P.previous_school)],
+    ]))
+
+    # ── Apoderado
+    titular = next((m for m in familia if m.guardian_role == 'titular'), None)
+    if titular is None:
+        titular = next((m for m in familia if m.relationship in ('Madre', 'Padre', 'Tutor legal')), None)
+    T = titular or StudentFamilyMember(first_name='')
+    story.append(_seccion(E, 'Apoderado'))
+    story.append(_grilla(E, [
+        [('Nombre', T.full_name if titular else None, 2, True), ('N° identificación', T.rut),
+         ('Parentesco', _parentesco(titular))],
+        [('Teléfono', _tel(T.phone)), ('Correo electrónico', T.email, 2),
+         ('Comuna', T.comuna)],
+    ]))
+
+    # ── Constancia
+    f_mat = getattr(en, 'enrollment_date', None) if en is not None else None
+    f_mat = f_mat or (P.enrollment_date if profile else None)
+    n_mat = P.matricula_number if profile else None
+    constancia = (
+        f'Se deja constancia que el/la estudiante <b>{escape(nombre)}</b>'
+        + (f', N° de identificación <b>{escape(alumno.rut)}</b>' if alumno.rut else '')
+        + f', queda matriculado(a) en <b>{escape(curso_nom or "______________")}</b> para el '
+        f'año escolar <b>{year}</b> en {escape(colegio)}'
+        + (f', con matrícula N° <b>{escape(str(n_mat))}</b>' if n_mat else '')
+        + (f', con fecha <b>{_fecha(f_mat)}</b>' if f_mat else '')
+        + '.')
+    story.append(_seccion(E, 'Constancia de matrícula'))
+    story.append(Spacer(1, 1 * mm))
+    story.append(Paragraph(constancia, texto))
+
+    # ── Religión
+    rel = next((a for a in auths if a.template is not None and a.template.key == 'religion'), None) \
+        or next((a for a in auths if 'religi' in (a.title or '').lower()), None)
+    st_rel = (rel.status or '').lower() if rel else ''
+    si, no = st_rel == 'autorizado', st_rel == 'rechazado'
+    apod = escape(T.full_name) if titular else '____________________________________'
+    rut_apod = escape(T.rut) if titular and T.rut else '________________'
+
+    story.append(_seccion(E, f'Clases de religión {year}'))
+    story.append(Spacer(1, 1 * mm))
+    story.append(Paragraph(
+        f'Yo, <b>{apod}</b>, N° de identificación <b>{rut_apod}</b>, apoderado(a) de '
+        f'<b>{escape(nombre)}</b>, alumno(a) de <b>{escape(curso_nom or "______________")}</b>, '
+        f'declaro mi opción respecto de las clases de religión para el año escolar <b>{year}</b>, '
+        'según lo dispuesto en el Decreto Supremo N° 924 de 1983 del Ministerio de Educación:',
+        texto))
+    story.append(Spacer(1, 2.5 * mm))
+    opc = ParagraphStyle('opc', parent=texto, fontSize=11)
+    credo = _txt(P.religion)
+    opciones = Table([
+        [_casilla(si), Paragraph('<b>SÍ</b> deseo que mi pupilo(a) asista a clases de religión.', opc)],
+        [_casilla(no), Paragraph('<b>NO</b> deseo que mi pupilo(a) asista a clases de religión. '
+                                 'Realizará una actividad pedagógica alternativa.', opc)],
+    ], colWidths=[9 * mm, ANCHO - 9 * mm])
+    opciones.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 2.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
+    ]))
+    story.append(opciones)
+    story.append(Spacer(1, 1.5 * mm))
+    story.append(Paragraph(
+        'Credo o religión de la familia: '
+        + (f'<b>{escape(credo)}</b>' if credo else '__________________________________'),
+        texto))
+    story.append(Paragraph(
+        'Esta opción se mantiene durante el año escolar y puede modificarse por escrito '
+        'ante la dirección del establecimiento.', E.small_g))
+
+    story.append(Spacer(1, 2 * mm))
+    story.append(_firmas(E, ('Firma del apoderado', titular.full_name if titular else ''),
+                         ('Firma y timbre del establecimiento', colegio if school else '')))
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
+                            topMargin=MARGEN, bottomMargin=MARGEN + 4 * mm,
+                            title=f'Comprobante de Matrícula {year} — {nombre}',
                             author=school.name if school else '')
     doc.build(story, canvasmaker=_make_canvas(E, school.name if school else '',
                                               hoy.strftime('%d-%m-%Y')))
