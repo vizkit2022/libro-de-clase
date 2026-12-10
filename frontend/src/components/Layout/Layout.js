@@ -169,6 +169,16 @@ export default function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [abierto, setAbierto] = useState(false);     // menú en móvil
+  // En escritorio el menú se puede achicar a solo íconos; se recuerda entre visitas
+  const [angosto, setAngosto] = useState(() => {
+    try { return localStorage.getItem('menuAngosto') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('menuAngosto', angosto ? '1' : '0'); } catch { /* sin storage */ }
+  }, [angosto]);
+  const esMovil = () => typeof window !== 'undefined' && window.matchMedia
+    && window.matchMedia('(max-width: 900px)').matches;
+  const alternarMenu = () => (esMovil() ? setAbierto(v => !v) : setAngosto(v => !v));
   const [menuUsuario, setMenuUsuario] = useState(false);
   const [versionCont, setVersionCont] = useState(0);  // remonta la pantalla al borrar el ejemplo
 
@@ -187,17 +197,17 @@ export default function Layout() {
     .map(p => p[0]).join('').toUpperCase() || 'C';
 
   return (
-    <div className={`kv-app ${abierto ? 'menu-abierto' : ''}`}>
+    <div className={`kv-app ${abierto ? 'menu-abierto' : ''} ${angosto ? 'menu-angosto' : ''}`}>
 
       {/* Velo del menú en móvil */}
       <div className="kv-velo-menu" onClick={() => setAbierto(false)} />
 
       <aside className="kv-lat">
         <div className="kv-lat-marca">
-          <Marca tam={34} claro />
+          <Marca tam={34} claro soloCampana={angosto} />
         </div>
 
-        <div className="kv-lat-colegio">
+        <div className="kv-lat-colegio" title={angosto ? school?.name : undefined}>
           <span className="kv-sello">
             {school?.logo_url
               ? <img src={school.logo_url} alt="" />
@@ -222,9 +232,9 @@ export default function Layout() {
         <nav className="kv-lat-nav">
           {secciones.map(s => (
             <React.Fragment key={s.titulo}>
-              <p className="kv-grupo">{s.titulo}</p>
+              <p className="kv-grupo" aria-hidden={angosto || undefined}>{s.titulo}</p>
               {s.items.map(i => (
-                <NavLink key={i.to} to={i.to}
+                <NavLink key={i.to} to={i.to} title={angosto ? i.label : undefined}
                   className={({ isActive }) => `kv-it ${isActive ? 'on' : ''}`}>
                   <Icono nombre={i.icono} />
                   <span>{i.label}</span>
@@ -235,7 +245,8 @@ export default function Layout() {
         </nav>
 
         <div className="kv-lat-pie">
-          <button className="kv-usuario" onClick={() => setMenuUsuario(v => !v)}>
+          <button className="kv-usuario" onClick={() => setMenuUsuario(v => !v)}
+                  title={angosto ? `${user?.first_name || ''} ${user?.last_name || ''}`.trim() : undefined}>
             <UserAvatar
               userId={user?.id}
               firstName={user?.first_name}
@@ -262,9 +273,11 @@ export default function Layout() {
 
       <div className="kv-zona">
         <header className="kv-tope">
-          <button className="kv-hamburguesa" onClick={() => setAbierto(v => !v)}
-                  aria-label="Abrir menú">
-            <Icono nombre="menu" tam={20} />
+          <button className="kv-hamburguesa" onClick={alternarMenu}
+                  aria-label="Menú"
+                  title={angosto ? 'Agrandar menú' : 'Achicar menú'}>
+            <span className="kv-ico-escritorio"><Icono nombre="barraLateral" tam={19} /></span>
+            <span className="kv-ico-movil"><Icono nombre="menu" tam={20} /></span>
           </button>
           <div className="kv-titulo">
             {seccion && <p>{seccion}</p>}

@@ -885,7 +885,7 @@ tr:hover td { background: #F7F6F4; }
 }
 
 .kv-hamburguesa {
-  display: none; width: 38px; height: 38px; border-radius: 9px;
+  display: flex; flex-shrink: 0; width: 38px; height: 38px; border-radius: 9px;
   border: 1px solid var(--kv-bor); background: #fff; cursor: pointer;
   color: #5C463A; align-items: center; justify-content: center;
 }
@@ -893,6 +893,39 @@ tr:hover td { background: #F7F6F4; }
 .kv-cont { padding: 24px 28px 48px; flex: 1; min-width: 0; }
 
 .kv-velo-menu { display: none; }
+
+.kv-hamburguesa:hover { background: var(--kv-sup); }
+.kv-ico-movil { display: none; }
+.kv-ico-escritorio, .kv-ico-movil { align-items: center; }
+.kv-ico-escritorio { display: inline-flex; transition: transform .2s; }
+.kv-app.menu-angosto .kv-ico-escritorio { transform: scaleX(-1); }
+
+/* ── Menú angosto (solo íconos), en escritorio ─────────────────── */
+@media (min-width: 901px) {
+  .kv-app { transition: grid-template-columns .2s; }
+  .kv-app.menu-angosto { grid-template-columns: 72px 1fr; }
+  .menu-angosto .kv-lat-marca { justify-content: center; padding: 16px 0 14px; }
+  .menu-angosto .kv-lat-colegio { justify-content: center; padding: 12px 0; }
+  .menu-angosto .kv-colegio-txt,
+  .menu-angosto .kv-usuario-txt,
+  .menu-angosto .kv-usuario > svg,
+  .menu-angosto .kv-anio-et,
+  .menu-angosto .kv-anio-flecha,
+  .menu-angosto .kv-it span { display: none; }
+  .menu-angosto .kv-anio { padding: 10px 8px 2px; }
+  .menu-angosto .kv-anio-btn { justify-content: center; padding: 6px 4px; }
+  .menu-angosto .kv-anio-btn b { font-size: 12px; }
+  .menu-angosto .kv-anio-menu { right: auto; left: 8px; width: 200px; }
+  .menu-angosto .kv-lat-nav { padding: 10px 12px; }
+  .menu-angosto .kv-grupo {
+    font-size: 0; padding: 0; height: 1px; margin: 9px 6px;
+    background: rgba(255, 255, 255, .1);
+  }
+  .menu-angosto .kv-grupo:first-child { display: none; }
+  .menu-angosto .kv-it { justify-content: center; padding: 10px 0; }
+  .menu-angosto .kv-usuario { justify-content: center; padding: 12px 0; }
+  .menu-angosto .kv-usuario-menu { right: auto; width: 180px; }
+}
 
 @media (max-width: 900px) {
   .kv-app { grid-template-columns: 1fr; }
@@ -906,7 +939,8 @@ tr:hover td { background: #F7F6F4; }
     opacity: 0; pointer-events: none; transition: opacity .24s; z-index: 50;
   }
   .kv-app.menu-abierto .kv-velo-menu { opacity: 1; pointer-events: auto; }
-  .kv-hamburguesa { display: flex; }
+  .kv-ico-escritorio { display: none; }
+  .kv-ico-movil { display: inline-flex; }
   .kv-tope { padding: 0 18px; }
   .kv-cont { padding: 18px 18px 40px; }
 }

@@ -572,12 +572,12 @@ export default function MatriculaPage() {
                 {alumnos.length ? 'No hay alumnos con este filtro.' : 'Este curso no tiene alumnos matriculados.'}
               </p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="mt-tabla-wrap">
               <table className="mt-tabla">
                 <thead>
                   <tr>
                     <th>#</th><th>Apellido y nombre</th><th>RUT</th><th>Estado</th>
-                    <th>Fecha de matrícula</th><th>Fecha de retiro</th>
+                    <th>Fechas</th>
                     <th style={{ textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
@@ -586,18 +586,23 @@ export default function MatriculaPage() {
                     const vigente = VIGENTES.includes(a.estado);
                     return (
                     <tr key={a.enrollment_id} className={vigente ? '' : 'inactivo'}>
-                      <td className="mt-n">{i + 1}</td>
+                      <td className="mt-n" data-n={i + 1}>{i + 1}</td>
                       <td className="mt-nombre">
                         <Link to={`/students/${a.id}/ficha`} title="Ver ficha del alumno">
                           {a.apellido}, {a.nombre}
                         </Link>
                         {a.promovido_desde && <small>Promovido desde {a.promovido_desde}</small>}
                       </td>
-                      <td className="mt-gris" style={{ whiteSpace: 'nowrap' }}>{a.rut || '—'}</td>
-                      <td><EstadoChip estado={a.estado} /></td>
-                      <td className="mt-gris" style={{ whiteSpace: 'nowrap' }}>{fmtFecha(a.fecha_matricula)}</td>
-                      <td className="mt-gris">
-                        <span style={{ whiteSpace: 'nowrap' }}>{a.fecha_retiro ? fmtFecha(a.fecha_retiro) : '—'}</span>
+                      <td className="mt-gris mt-rut">{a.rut || '—'}</td>
+                      <td className="mt-estado"><EstadoChip estado={a.estado} /></td>
+                      <td className="mt-gris mt-fechas">
+                        {!a.fecha_matricula && !a.fecha_retiro && '—'}
+                        {a.fecha_matricula && (
+                          <span className="mt-fecha"><i>Matrícula</i> {fmtFecha(a.fecha_matricula)}</span>
+                        )}
+                        {a.fecha_retiro && (
+                          <span className="mt-fecha mt-fecha-ret"><i>Retiro</i> {fmtFecha(a.fecha_retiro)}</span>
+                        )}
                         {a.motivo_retiro && <small className="mt-motivo" title={a.motivo_retiro}>{a.motivo_retiro}</small>}
                       </td>
                       <td className="mt-acc">
@@ -605,13 +610,13 @@ export default function MatriculaPage() {
                           title="Imprimir comprobante de matrícula y opción de religión (una hoja)"
                           aria-label={`Imprimir comprobante de ${nombreDe(a)}`}
                           onClick={() => imprimirPdf(a, 'comprobante')}>
-                          <Icono nombre="imprimir" tam={14} /> Comprobante
+                          <Icono nombre="imprimir" tam={14} /> <span className="mt-btn-txt">Comprobante</span>
                         </button>
                         <button type="button" className="ui-btn ui-btn-sm"
                           title="Imprimir ficha de matrícula completa"
                           aria-label={`Imprimir ficha de matrícula de ${nombreDe(a)}`}
                           onClick={() => imprimirPdf(a, 'ficha')}>
-                          <Icono nombre="imprimir" tam={14} /> Ficha
+                          <Icono nombre="imprimir" tam={14} /> <span className="mt-btn-txt">Ficha</span>
                         </button>
                         {a.estado === 'por_confirmar' && !soloLectura && (
                           <>
