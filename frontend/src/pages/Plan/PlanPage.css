@@ -50,3 +50,5 @@
   font-family: inherit; font-size: 13px; line-height: 1.55; color: #2B1B14;
 }
 .pl-acuerdo-ok { font-size: 13px; color: #5C463A; margin: 12px 0 0; }
+.pl-acuerdo-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pl-acuerdo-cab .pl-acuerdo-ok { margin: 12px 0 0; }
