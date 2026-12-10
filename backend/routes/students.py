@@ -932,6 +932,55 @@ def list_documents(sid):
     return jsonify([d.to_dict() for d in _documents(sid)]), 200
 
 
+@students_bp.route('/<int:sid>/certificados/alumno-regular', methods=['POST'])
+@jwt_required()
+def emitir_certificado_alumno_regular(sid):
+    """Body JSON: {jornada, matricula, ciudad, year}. Emite el certificado con el siguiente número."""
+    from flask_jwt_extended import get_jwt_identity
+    from models import CertificadoEmitido, School, Course
+    from servicios.certificados_pdf import build_certificado_alumno_regular
+    me, alumno = load_student(sid, edit=True)
+    data = request.get_json(silent=True) or {}
+    jornada = ' '.join(str(data.get('jornada') or '').split())
+    ciudad = ' '.join(str(data.get('ciudad') or '').split())
+    matricula = ' '.join(str(data.get('matricula') or '').split())
+    if not jornada or len(jornada) > 60:
+        raise FichaError('Indica la jornada (por ejemplo: Tarde de 14:00 a 19:00 hrs.)')
+    if not ciudad or len(ciudad) > 60:
+        raise FichaError('Indica la ciudad del establecimiento')
+    if not matricula or len(matricula) > 50:
+        raise FichaError('Indica el N° de matrícula del alumno')
+    try:
+        year = int(data.get('year') or date.today().year)
+    except (TypeError, ValueError):
+        raise FichaError('Año no válido')
+    en = Enrollment.query.join(Course, Enrollment.course_id == Course.id)\
+        .filter(Enrollment.student_id == sid, Course.school_id == alumno.school_id,
+                Enrollment.year == year).order_by(Enrollment.id.desc()).first()
+    if en is None:
+        raise FichaError(f'El alumno no tiene matrícula en {year}', 404)
+    course = db.session.get(Course, en.course_id)
+    school = db.session.get(School, alumno.school_id)
+    numero = (db.session.query(func.max(CertificadoEmitido.numero))
+              .filter_by(school_id=alumno.school_id, year=year, tipo='alumno_regular').scalar() or 0) + 1
+    pdf = build_certificado_alumno_regular(alumno, school, course, year, numero,
+                                           jornada, matricula, ciudad)
+    uid = int(get_jwt_identity() or 0) or None
+    db.session.add(CertificadoEmitido(
+        school_id=alumno.school_id, student_id=sid, tipo='alumno_regular', year=year,
+        numero=numero, jornada=jornada, matricula_numero=matricula, ciudad=ciudad,
+        emitido_por=uid))
+    log_student_event(sid, 'certificado_emitido',
+                      f'Certificado de alumno regular N° {numero}/{year} emitido',
+                      alumno.school_id, year=year, user_id=uid)
+    db.session.commit()
+    resp = Response(pdf, mimetype='application/pdf')
+    resp.headers['Content-Disposition'] = f'inline; filename="certificado_alumno_regular_{numero}_{year}.pdf"'
+    resp.headers['X-Certificado-Numero'] = f'{numero}/{year}'
+    resp.headers['Access-Control-Expose-Headers'] = 'X-Certificado-Numero'
+    return resp
+
+
 @students_bp.route('/<int:sid>/documents', methods=['POST'])
 @jwt_required()
 def upload_document(sid):

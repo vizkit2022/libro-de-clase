@@ -226,11 +226,32 @@ test('Certificados muestra solo los certificados y sube con esa categoría', asy
   renderPage();
   await screen.findByRole('heading', { level: 1 });
   await goTo(user, 'Certificados');
-  await ui().findByRole('heading', { level: 3, name: /^\W*Certificados$/u });
+  await ui().findByRole('heading', { level: 3, name: /Certificados archivados/ });
   expect(ui().getByText('Certificado de alumno regular 2026')).toBeInTheDocument();
   expect(ui().queryByText('Informe de notas 1° semestre')).not.toBeInTheDocument();
   // Al elegir un archivo, la categoría llega ya puesta en «Certificado de alumno regular»
   const archivo = new File(['x'], 'alumno.png', { type: 'image/png' });
   await user.upload(ui().getByLabelText('Seleccionar documento'), archivo);
   expect(await ui().findByLabelText('Categoría')).toHaveValue('Certificado de alumno regular');
+});
+
+test('Certificados permite emitir el certificado de alumno regular', async () => {
+  const user = userEvent.setup();
+  axios.post.mockResolvedValue({ data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+    headers: { 'x-certificado-numero': '1/2026' } });
+  window.open = jest.fn();
+  renderPage();
+  await screen.findByRole('heading', { level: 1 });
+  await goTo(user, 'Certificados');
+  await user.click(await ui().findByRole('button', { name: /Emitir certificado de alumno regular/ }));
+  const dialogo = await screen.findByRole('dialog', { name: /Certificado de alumno regular/ });
+  await user.type(within(dialogo).getByLabelText('Jornada'), 'Tarde de 14:00 a 19:00 hrs.');
+  await user.type(within(dialogo).getByLabelText('N° de matrícula'), '257');
+  await user.type(within(dialogo).getByLabelText('Ciudad'), 'Maipú');
+  await user.click(within(dialogo).getByRole('button', { name: /Emitir y ver PDF/ }));
+  await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
+    expect.stringMatching(/\/api\/students\/\d+\/certificados\/alumno-regular$/),
+    expect.objectContaining({ jornada: 'Tarde de 14:00 a 19:00 hrs.', matricula: '257', ciudad: 'Maipú' }),
+    { responseType: 'blob' }));
+  await waitFor(() => expect(window.open).toHaveBeenCalled());
 });

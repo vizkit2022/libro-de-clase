@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import axios from 'axios';
 import { errMsg, fmtDateTime, fmtBytes, fetchDocument, docExtension, fileIcon } from '../fichaShared';
 import { CATEGORIAS_DOCUMENTO, CATEGORIAS_CERTIFICADO, DOC_EXTENSIONS, DOC_MAX_BYTES } from '../fichaOptions';
+import { useAuth } from '../../../context/AuthContext';
 
 const ACCEPT = DOC_EXTENSIONS.map(e => `.${e}`).join(',');
 
@@ -297,11 +298,103 @@ export default function DocumentsSection({ ficha, canEdit, studentId, showToast,
   );
 }
 
-// Sección «Certificados»: los mismos documentos, filtrados por categoría de certificado
-export function CertificadosSection(props) {
+
+
+// Mensaje de error cuando la respuesta es un PDF (blob) que en realidad trae un JSON de error
+async function mensajeDeError(err, por_defecto) {
+  const datos = err?.response?.data;
+  if (datos instanceof Blob) {
+    try { return JSON.parse(await datos.text()).error || por_defecto; } catch { return por_defecto; }
+  }
+  return errMsg(err, por_defecto);
+}
+
+function EmitirCertificadoAlumno({ studentId, showToast, anio }) {
+  const [abierto, setAbierto] = useState(false);
+  const [jornada, setJornada] = useState('');
+  const [matricula, setMatricula] = useState('');
+  const [ciudad, setCiudad] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const emitir = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await axios.post(`/api/students/${studentId}/certificados/alumno-regular`,
+        { jornada, matricula, ciudad, year: anio }, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([r.data], { type: 'application/pdf' }));
+      window.open(url, '_blank');
+      showToast(`Certificado de alumno regular N° ${r.headers['x-certificado-numero']} emitido`);
+      setAbierto(false);
+    } catch (err) {
+      showToast(await mensajeDeError(err, 'No se pudo emitir el certificado'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <DocumentsSection {...props}
-      filtro={d => CATEGORIAS_CERTIFICADO.includes(d.category)}
-      titulo="Certificados" icono="📜" categoriaInicial="Certificado de alumno regular" />
+    <section className="fc">
+      <header className="fc-head">
+        <h3 className="fc-title"><span className="fc-icon" aria-hidden="true">📜</span>Emitir certificado</h3>
+      </header>
+      <div className="fc-body">
+        <p className="ff-hint">Certificado de alumno regular con el formato del colegio. Cada uno lleva un número correlativo.</p>
+        <button type="button" className="btn btn-primary" onClick={() => setAbierto(true)}>
+          Emitir certificado de alumno regular
+        </button>
+      </div>
+      {abierto && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setAbierto(false)}>
+          <div className="modal" style={{ maxWidth: 480 }} role="dialog" aria-modal="true" aria-labelledby="cert-titulo">
+            <div className="modal-header">
+              <h3 id="cert-titulo">Certificado de alumno regular</h3>
+              <button type="button" className="modal-close" onClick={() => setAbierto(false)} aria-label="Cerrar">✕</button>
+            </div>
+            <form onSubmit={emitir}>
+              <div className="modal-body">
+                <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+                  <div className="form-group">
+                    <label htmlFor="cert-jornada">Jornada</label>
+                    <input id="cert-jornada" value={jornada} onChange={e => setJornada(e.target.value)}
+                      placeholder="Tarde de 14:00 a 19:00 hrs." maxLength={60} required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="cert-matricula">N° de matrícula</label>
+                    <input id="cert-matricula" value={matricula} onChange={e => setMatricula(e.target.value)}
+                      maxLength={50} required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="cert-ciudad">Ciudad</label>
+                    <input id="cert-ciudad" value={ciudad} onChange={e => setCiudad(e.target.value)}
+                      placeholder="Maipú" maxLength={60} required />
+                  </div>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setAbierto(false)}>Cancelar</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Emitiendo…' : 'Emitir y ver PDF'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Sección «Certificados»: emisión del certificado de alumno regular y los certificados archivados
+export function CertificadosSection(props) {
+  const { anio } = useAuth();
+  return (
+    <>
+      {props.canEdit && (
+        <EmitirCertificadoAlumno studentId={props.studentId} showToast={props.showToast}
+          anio={anio || new Date().getFullYear()} />
+      )}
+      <DocumentsSection {...props}
+        filtro={d => CATEGORIAS_CERTIFICADO.includes(d.category)}
+        titulo="Certificados archivados" icono="📜" categoriaInicial="Certificado de alumno regular" />
+    </>
   );
 }

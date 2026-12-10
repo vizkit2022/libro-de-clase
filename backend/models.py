@@ -1599,6 +1599,22 @@ from sqlalchemy.orm import Session as _SaSession
 _sa_event.listen(_SaSession, 'before_flush', _sync_enrollment_flags)
 
 
+class CertificadoEmitido(db.Model):
+    """Certificado oficial emitido a un alumno. El número es correlativo por colegio, tipo y año."""
+    __tablename__ = 'certificados_emitidos'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    tipo = db.Column(db.String(40), nullable=False)          # alumno_regular
+    year = db.Column(db.Integer, nullable=False)
+    numero = db.Column(db.Integer, nullable=False)
+    jornada = db.Column(db.String(60))
+    matricula_numero = db.Column(db.String(50))
+    ciudad = db.Column(db.String(60))
+    emitido_por = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class AceptacionContrato(db.Model):
     """Aceptación en línea del acuerdo de suscripción por el admin del colegio.
     Guarda una copia del texto y del plan/forma de pago que se aceptaron."""
