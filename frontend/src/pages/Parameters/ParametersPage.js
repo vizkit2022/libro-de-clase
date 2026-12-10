@@ -73,6 +73,11 @@ export default function ParametersPage() {
                 <input value={form.rut || ''} onChange={e => setForm({...form, rut: e.target.value})} placeholder="12.345.678-9" />
               </div>
               <div className="form-group">
+                <label>RBD</label>
+                <input value={form.rbd || ''} onChange={e => setForm({...form, rbd: e.target.value})} placeholder="9901-5" />
+                <small style={{ color: '#9C8A7E', fontSize: 12 }}>Rol Base de Datos del establecimiento. Sale en los certificados.</small>
+              </div>
+              <div className="form-group">
                 <label>Rector/a</label>
                 <input value={form.rector || ''} onChange={e => setForm({...form, rector: e.target.value})} placeholder="Carmen González" />
               </div>
@@ -82,6 +87,11 @@ export default function ParametersPage() {
                 <small style={{ color: '#9C8A7E', fontSize: 12 }}>
                   Sostenedor o red del colegio. Sale bajo el nombre en los informes.
                 </small>
+              </div>
+              <div className="form-group" style={{ gridColumn: '1/-1' }}>
+                <label>Resolución de reconocimiento oficial</label>
+                <input value={form.resolucion || ''} onChange={e => setForm({...form, resolucion: e.target.value})} placeholder="Reconocido oficialmente por Res. Rec. Oficial/Doc. Traspaso N° 2830 DEL AÑO 1976" />
+                <small style={{ color: '#9C8A7E', fontSize: 12 }}>Sale en el certificado anual de estudio.</small>
               </div>
               <div className="form-group">
                 <label>Teléfono</label>

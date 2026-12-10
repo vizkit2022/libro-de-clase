@@ -27,6 +27,10 @@ class School(db.Model):
     # Bajada institucional: sostenedor, congregación o red a la que pertenece.
     # Sale bajo el nombre del colegio en los informes.
     subtitulo = db.Column(db.String(200))
+    # Rol Base de Datos (RBD) del establecimiento y resolución de reconocimiento oficial.
+    # La resolución sale en el certificado anual de estudio.
+    rbd = db.Column(db.String(20))
+    resolucion = db.Column(db.String(200))
     logo_url = db.Column(db.Text)   # data URL base64: no cabe en VARCHAR
     primary_color = db.Column(db.String(7), default='#2563EB')
     secondary_color = db.Column(db.String(7), default='#1E40AF')
@@ -89,6 +93,7 @@ class School(db.Model):
             'address': self.address, 'phone': self.phone, 'email': self.email,
             'website': self.website, 'rector': self.rector,
             'subtitulo': self.subtitulo,
+            'rbd': self.rbd, 'resolucion': self.resolucion,
             'logo_url': self.logo_url, 'primary_color': self.primary_color,
             'secondary_color': self.secondary_color, 'accent_color': self.accent_color,
             'is_active': self.is_active,

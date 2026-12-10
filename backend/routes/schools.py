@@ -43,6 +43,7 @@ def create_school():
         address=data.get('address'), phone=data.get('phone'),
         email=data.get('email'), website=data.get('website'),
         rector=data.get('rector'), subtitulo=data.get('subtitulo'),
+        rbd=data.get('rbd'), resolucion=data.get('resolucion'),
         primary_color=data.get('primary_color', '#2563EB'),
         secondary_color=data.get('secondary_color', '#1E40AF'),
         accent_color=data.get('accent_color', '#3B82F6')
@@ -64,6 +65,8 @@ LARGOS = {
     'website': (200, 'sitio web'),
     'rector': (200, 'rector o director'),
     'subtitulo': (200, 'bajada institucional'),
+    'rbd': (20, 'RBD'),
+    'resolucion': (200, 'resolución de reconocimiento'),
     'primary_color': (7, 'color principal'),
     'secondary_color': (7, 'color secundario'),
     'accent_color': (7, 'color de acento'),
@@ -90,7 +93,7 @@ def update_school(school_id):
             }), 400
 
     for field in ['name', 'rut', 'address', 'phone', 'email', 'website',
-                  'rector', 'subtitulo', 'logo_url', 'primary_color',
+                  'rector', 'subtitulo', 'rbd', 'resolucion', 'logo_url', 'primary_color',
                   'secondary_color', 'accent_color']:
         if field in data:
             valor = data[field]

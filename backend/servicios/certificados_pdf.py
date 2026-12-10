@@ -54,8 +54,8 @@ def build_certificado_alumno_regular(alumno, school, course, year, numero, jorna
 
     # Encabezado: datos del establecimiento y, si hay, el escudo
     lineas = [f'<b>{escape((school.name or "").upper())}</b>']
-    if school.rut:
-        lineas[0] += f'  ·  R.B.D. {escape(school.rut)}'
+    if school.rbd:
+        lineas[0] += f'  ·  R.B.D. {escape(school.rbd)}'
     if school.subtitulo:
         lineas.append(escape(school.subtitulo))
     datos = ' · '.join(x for x in [school.address, f'Fono: {school.phone}' if school.phone else None,

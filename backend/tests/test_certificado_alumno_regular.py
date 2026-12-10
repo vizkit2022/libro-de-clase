@@ -19,6 +19,7 @@ def alumno(app, ids):
         c = Course.query.get(ids['course'])
         colegio = School.query.get(c.school_id)
         colegio.rector = colegio.rector or 'Elba Edis Peñailillo Pérez'
+        colegio.rbd = colegio.rbd or '9901-5'
         db.session.add(Enrollment(student_id=sid, course_id=c.id, year=c.year, is_active=True,
                                   enrollment_date=date(2026, 1, 15)))
         db.session.add(StudentProfile(student_id=sid, matricula_number='257'))
@@ -45,6 +46,7 @@ def test_valida_datos_y_numera_correlativo(client, headers, alumno):
     open(OUT, 'wb').write(r1.data)
     texto = PdfReader(io.BytesIO(r1.data)).pages[0].extract_text()
     assert 'CERTIFICADO DE ALUMNO REGULAR' in texto and 'N° 1/2026' in texto
+    assert 'R.B.D. 9901-5' in texto  # el encabezado usa el RBD, no el RUT del colegio
     assert 'TOMÁS GABRIEL ÁLVAREZ GUTIÉRREZ' in texto.upper()
     assert 'RUN' in texto and 'AÑO “A”' in texto.upper()
 

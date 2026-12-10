@@ -327,6 +327,15 @@ def run_migrations():
         except Exception:
             conn.rollback()
 
+        # 4f. RBD y resolución de reconocimiento del colegio
+        for ddl in ("ALTER TABLE schools ADD COLUMN rbd VARCHAR(20)",
+                    "ALTER TABLE schools ADD COLUMN resolucion VARCHAR(200)"):
+            try:
+                conn.execute(text(ddl))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+
         # 5. Agregar letra a carga_horario_celdas
         try:
             conn.execute(text("ALTER TABLE carga_horario_celdas ADD COLUMN letra VARCHAR(5)"))
