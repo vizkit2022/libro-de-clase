@@ -19,11 +19,6 @@ export function formatearTexto(texto) {
     // Partes: «Proveedor:» y «Colegio:»
     const parte = e.match(/^(Proveedor|Colegio):\s*([\s\S]*)$/);
     if (parte) return `<p><strong>${parte[1]}:</strong> ${parte[2]}</p>`;
-    // Cláusula numerada en un solo párrafo («1. Objeto. El…») o rótulo («Partes. …»)
-    const numerada = e.match(/^(\d+\.\s+[^.]+\.)\s+([\s\S]*)$/);
-    if (numerada) return `<p><strong>${numerada[1]}</strong> ${numerada[2]}</p>`;
-    const rotulo = e.match(/^([^.:]{2,40}\.)\s+([\s\S]*)$/);
-    if (rotulo) return `<p><strong>${rotulo[1]}</strong> ${rotulo[2]}</p>`;
     return `<p>${e}</p>`;
   }).join('');
   return { titulo: escaparHtml(titulo), version: escaparHtml(version), html };
@@ -53,16 +48,16 @@ export function construirHtmlAcuerdo(contrato, colegio) {
   @page { size: A4; margin: 17mm 20mm 20mm;
     @bottom-center { content: "Página " counter(page) " de " counter(pages);
       font-family: Georgia, 'Times New Roman', serif; font-size: 9pt; color: #6b5f57; } }
-  body { font-family: Georgia, 'Times New Roman', serif; color: #1d1a17; font-size: 10.8pt; line-height: 1.5; margin: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1d1a17; font-size: 10.5pt; line-height: 1.42; margin: 0; }
   .cab { text-align: center; border-bottom: 1.5px solid #1d1a17; padding-bottom: 10px; margin-bottom: 18px; }
   .cab .marca { font-size: 9pt; letter-spacing: .18em; text-transform: uppercase; color: #6b5f57; }
   .cab h1 { font-size: 16pt; font-weight: 700; letter-spacing: .03em; margin: 8px 0 4px; }
   .cab .sub { font-size: 10pt; color: #4a4038; }
   .meta { display: flex; justify-content: space-between; font-size: 10pt; color: #4a4038; margin-bottom: 18px; }
-  .cuerpo p { text-align: justify; margin: 0 0 8px; }
+  .cuerpo p { text-align: justify; margin: 0 0 6px; }
   .cuerpo p strong { font-weight: 700; }
-  .cuerpo h2 { font-size: 11.5pt; font-weight: 700; margin: 12px 0 3px; page-break-after: avoid; }
-  .firmas { display: flex; gap: 40px; margin-top: 30px; break-inside: avoid; page-break-inside: avoid; }
+  .cuerpo h2 { font-size: 10.8pt; font-weight: 700; margin: 8px 0 1px; page-break-after: avoid; }
+  .firmas { display: flex; gap: 40px; margin-top: 22px; break-inside: avoid; page-break-inside: avoid; }
   .firma { flex: 1; text-align: center; font-size: 10.5pt; }
   .firma .espacio { min-height: 56px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
   .firma .linea { border-top: 1px solid #1d1a17; padding-top: 6px; margin-top: 6px; }
