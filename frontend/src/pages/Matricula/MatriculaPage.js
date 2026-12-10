@@ -32,6 +32,14 @@ const inp = {
 };
 
 const nombreDe = (a) => `${a.nombre} ${a.apellido}`.trim();
+// Último curso y búsqueda de Matrícula, para volver a ellos al recargar
+const CLAVE_RECORDAR = 'matricula.ultimo';
+function leerRecordado() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_RECORDAR)) || {}; } catch { return {}; }
+}
+function guardarRecordado(valor) {
+  try { localStorage.setItem(CLAVE_RECORDAR, JSON.stringify(valor)); } catch { /* sin storage */ }
+}
 // Para buscar sin importar tildes ni mayúsculas
 const textoSinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -360,7 +368,7 @@ export default function MatriculaPage() {
   const [cargando, setCargando] = useState(true);
   const [toast, setToast] = useState(null);
   const [filtro, setFiltro] = useState('todos');
-  const [busqueda, setBusqueda] = useState('');
+  const [busqueda, setBusqueda] = useState(() => leerRecordado().busqueda || '');
 
   const [nuevo, setNuevo] = useState(null);
   const [accion, setAccion] = useState(null);       // { tipo, alumno }
@@ -385,8 +393,11 @@ export default function MatriculaPage() {
       const r = await axios.get(`/api/matricula/cursos?year=${year}`);
       const lista = Array.isArray(r.data) ? r.data : [];
       setCursos(lista);
+      const guardado = leerRecordado();
       setSel(s => {
-        if (!reiniciar && s && lista.some(c => c.id === s)) return s;
+        // Al recargar (o al volver al mismo año) se retoma el curso guardado
+        const pref = !reiniciar && s ? s : (guardado.year === year ? guardado.curso : null);
+        if (pref && lista.some(c => c.id === pref)) return pref;
         return lista[0]?.id ?? null;
       });
     } catch { setCursos([]); setSel(null); }
@@ -413,6 +424,9 @@ export default function MatriculaPage() {
   }, []);
 
   useEffect(() => { traerDetalle(sel); }, [sel, traerDetalle]);
+  useEffect(() => {
+    if (sel != null) guardarRecordado({ year, curso: sel, busqueda });
+  }, [year, sel, busqueda]);
 
   const refrescar = async () => {
     await traerCursos();

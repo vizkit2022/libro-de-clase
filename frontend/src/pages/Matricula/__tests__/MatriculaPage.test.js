@@ -279,3 +279,21 @@ test('el buscador filtra alumnos por nombre sin tildes y por RUT', async () => {
   await userEvent.type(buscar, 'zzzz');
   expect(screen.getByText(/Ningún alumno coincide con «zzzz»/)).toBeInTheDocument();
 });
+
+test('recuerda la búsqueda y el curso del último uso', async () => {
+  window.localStorage.setItem('matricula.ultimo', JSON.stringify({ year: 2027, curso: 1, busqueda: 'raul' }));
+  renderPage();
+  await screen.findByText(/Retirado, Raúl/);
+  expect(screen.getByRole('searchbox', { name: 'Buscar alumno' })).toHaveValue('raul');
+  expect(screen.queryByText(/Activa, Ana/)).not.toBeInTheDocument();
+  window.localStorage.removeItem('matricula.ultimo');
+});
+
+test('guarda el curso que se elige', async () => {
+  window.localStorage.removeItem('matricula.ultimo');
+  renderPage();
+  await screen.findByText(/Activa, Ana/);
+  await userEvent.click(screen.getByRole('button', { name: /1° B/ }));
+  await waitFor(() => expect(JSON.parse(window.localStorage.getItem('matricula.ultimo')).curso).toBe(2));
+  window.localStorage.removeItem('matricula.ultimo');
+});
