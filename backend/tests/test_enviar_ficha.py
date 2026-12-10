@@ -35,8 +35,8 @@ def enviados(monkeypatch):
 
     def falso(destino, asunto, html, texto, adjuntos=None, responder_a=None):
         lista.append({'destino': destino, 'asunto': asunto, 'adjuntos': adjuntos})
-        return True
-    monkeypatch.setattr(correo, 'enviar_correo', falso)
+        return True, None
+    monkeypatch.setattr(correo, 'enviar_correo_con_motivo', falso)
     return lista
 
 

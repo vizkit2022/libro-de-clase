@@ -23,14 +23,20 @@ def correo_configurado():
 
 
 def enviar_correo(destino, asunto, html, texto, adjuntos=None, responder_a=None):
-    """Devuelve True si el proveedor aceptó el correo. Nunca lanza.
+    """Devuelve True si el proveedor aceptó el correo. Nunca lanza."""
+    return enviar_correo_con_motivo(destino, asunto, html, texto, adjuntos, responder_a)[0]
+
+
+def enviar_correo_con_motivo(destino, asunto, html, texto, adjuntos=None, responder_a=None):
+    """Como enviar_correo, pero devuelve (ok, motivo). El motivo es el mensaje que
+    dio el proveedor cuando rechaza el correo, o None si fue aceptado.
 
     adjuntos: lista de (nombre_archivo, bytes). responder_a: correo para el
     "Responder" (por ejemplo, el del colegio).
     """
     clave = (os.environ.get('RESEND_API_KEY') or '').strip()
     if not clave:
-        return False
+        return False, 'No hay clave de envío configurada'
     cuerpo = {
         'from': (os.environ.get('CORREO_REMITENTE') or '').strip() or REMITENTE_POR_DEFECTO,
         'to': [destino], 'subject': asunto, 'html': html, 'text': texto,
@@ -50,9 +56,20 @@ def enviar_correo(destino, asunto, html, texto, adjuntos=None, responder_a=None)
         method='POST')
     try:
         with urllib.request.urlopen(pedido, timeout=30 if adjuntos else 10) as respuesta:
-            return 200 <= respuesta.status < 300
+            return (200 <= respuesta.status < 300), None
     except urllib.error.HTTPError as e:
-        log.error('Resend rechazó un correo: HTTP %s', e.code)
+        motivo = _motivo_de_resend(e)
+        log.error('Resend rechazó un correo: HTTP %s: %s', e.code, motivo)
+        return False, f'HTTP {e.code}: {motivo}'
     except Exception as e:
         log.error('No se pudo enviar un correo: %s', type(e).__name__)
-    return False
+        return False, f'No se pudo conectar con el servicio de correo ({type(e).__name__})'
+
+
+def _motivo_de_resend(e):
+    """Saca el mensaje de error del cuerpo JSON de Resend (sin datos del envío)."""
+    try:
+        datos = json.loads(e.read().decode('utf-8', 'replace'))
+        return str(datos.get('message') or datos.get('name') or 'sin detalle')[:300]
+    except Exception:  # noqa: BLE001
+        return 'sin detalle'

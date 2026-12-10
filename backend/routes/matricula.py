@@ -691,7 +691,7 @@ def enviar_ficha(student_id):
     `email` cuando clave es 'otro'."""
     from html import escape as h
     from models import School
-    from servicios.correo import correo_configurado, enviar_correo
+    from servicios.correo import correo_configurado, enviar_correo_con_motivo
 
     sid = _sid()
     alumno = _alumno_del_colegio(student_id, sid)
@@ -746,10 +746,10 @@ def enviar_ficha(student_id):
     coincide, responde este correo o avisa en el colegio.</p>
   <p style="font-size:14px;color:#4b5563">{h(nom_col)}</p>
 </div>"""
-    ok = enviar_correo(destino['email'], asunto, html, texto, adjuntos=adjuntos,
-                       responder_a=(colegio.email if colegio and colegio.email else None))
+    ok, motivo = enviar_correo_con_motivo(destino['email'], asunto, html, texto, adjuntos=adjuntos,
+                                          responder_a=(colegio.email if colegio and colegio.email else None))
     if not ok:
-        return jsonify({'error': 'El servicio de correo no aceptó el envío. Intenta de nuevo.'}), 502
+        return jsonify({'error': f'El servicio de correo rechazó el envío ({motivo}).'}), 502
     try:
         log_student_event(alumno.id, 'ficha_enviada',
                           f'Ficha de matrícula {year} enviada por correo a {destino["email"]}',
