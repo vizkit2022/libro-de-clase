@@ -220,9 +220,12 @@ function ModalAccion({ accion, curso, cursos, year, onClose, onHecho }) {
       ok: `${nombre} quedó retirado`,
     },
     cambiar: {
-      titulo: `Cambiar de curso a ${nombre}`,
-      etFecha: 'Fecha del cambio', motivo: true, etMotivo: 'Motivo (opcional)', boton: 'Cambiar de curso',
-      texto: (
+      titulo: `Mover de curso a ${nombre}`,
+      etFecha: 'Fecha del cambio', motivo: a?.estado !== 'por_confirmar', etMotivo: 'Motivo (opcional)', boton: 'Mover de curso',
+      texto: a?.estado === 'por_confirmar' ? (
+        <p className="mt-texto">{nombre} aún no empieza el año: pasa de <b>{curso?.nombre}</b> al curso que elijas
+          y sigue por confirmar. Su historial no cambia.</p>
+      ) : (
         <p className="mt-texto">Desde la fecha indicada, {nombre} quedará activo en el curso que elijas.
           En <b>{curso?.nombre}</b> quedará como <b>Trasladado</b> y lo registrado allí se conserva.</p>
       ),
@@ -773,18 +776,20 @@ export default function MatriculaPage() {
                           <button type="button" role="menuitem" onClick={() => setHistorial(a)}>
                             <Icono nombre="historial" tam={15} /> Historial
                           </button>
-                          {!soloLectura && a.estado === 'activo' && (
+                          {!soloLectura && ['activo', 'por_confirmar'].includes(a.estado) && (
                             <>
                               <hr />
                               <button type="button" role="menuitem"
                                 onClick={() => setAccion({ tipo: 'cambiar', alumno: a })}>
-                                <Icono nombre="flechas" tam={15} /> Cambiar de curso
-                              </button>
-                              <button type="button" role="menuitem" className="peligro"
-                                onClick={() => setAccion({ tipo: 'retirar', alumno: a })}>
-                                <Icono nombre="cruz" tam={15} /> Retirar
+                                <Icono nombre="flechas" tam={15} /> Mover de curso
                               </button>
                             </>
+                          )}
+                          {!soloLectura && a.estado === 'activo' && (
+                            <button type="button" role="menuitem" className="peligro"
+                              onClick={() => setAccion({ tipo: 'retirar', alumno: a })}>
+                              <Icono nombre="cruz" tam={15} /> Retirar
+                            </button>
                           )}
                           {!soloLectura && ['retirado', 'no_continua'].includes(a.estado) && (
                             <>

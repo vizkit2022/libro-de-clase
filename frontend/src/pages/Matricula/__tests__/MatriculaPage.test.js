@@ -131,10 +131,10 @@ test('cambiar de curso elige destino del mismo año', async () => {
   renderPage();
   await screen.findByText(/Activa, Ana/);
   await user.click(screen.getByRole('button', { name: /acciones para ana activa/i }));
-  await user.click(screen.getByRole('menuitem', { name: /cambiar de curso/i }));
+  await user.click(screen.getByRole('menuitem', { name: /mover de curso/i }));
   const dlg = screen.getByRole('dialog');
   await user.selectOptions(within(dlg).getByLabelText(/curso de destino/i), '2');
-  await user.click(within(dlg).getByRole('button', { name: /^cambiar de curso$/i }));
+  await user.click(within(dlg).getByRole('button', { name: /^mover de curso$/i }));
   await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
     '/api/matricula/enrollments/11/cambiar-curso', expect.objectContaining({ course_id: 2 })));
 });
