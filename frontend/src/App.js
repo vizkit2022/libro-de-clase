@@ -13,6 +13,7 @@ import CourseDetailPage from './pages/Courses/CourseDetailPage';
 import SubjectsPage from './pages/Subjects/SubjectsPage';
 import GradesPage from './pages/Management/GradesPage';
 import StudentLifePage from './pages/Management/StudentLifePage';
+import AsistenciaPage from './pages/Asistencia/AsistenciaPage';
 import ReportsPage from './pages/Reports/ReportsPage';
 import ApoderadoPage from './pages/Apoderado/ApoderadoPage';
 import OcrAnnotationPage from './pages/Management/OcrAnnotationPage';
@@ -145,6 +146,7 @@ export default function App() {
             <Route path="convivencia/casos/nuevo" element={<PrivateRoute roles={['admin','directivo','profesor']}><ConvivenciaCasoForm /></PrivateRoute>} />
             <Route path="convivencia/casos/:id" element={<PrivateRoute roles={['admin','directivo','profesor']}><ConvivenciaCasoDetail /></PrivateRoute>} />
             <Route path="convivencia/casos/:id/editar" element={<PrivateRoute roles={['admin','directivo','profesor']}><ConvivenciaCasoForm /></PrivateRoute>} />
+            <Route path="asistencia" element={<PrivateRoute roles={['admin','directivo','profesor']}><AsistenciaPage /></PrivateRoute>} />
             {/* Gestión docente: informe de personalidad */}
             <Route path="personalidad" element={<PrivateRoute roles={['admin','directivo','profesor']}><PersonalidadCursosPage /></PrivateRoute>} />
             <Route path="personalidad/colegio" element={<PrivateRoute roles={['admin','directivo','profesor']}><PersonalidadMapaPage /></PrivateRoute>} />

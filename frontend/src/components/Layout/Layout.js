@@ -44,6 +44,7 @@ const SECCIONES = [
   {
     titulo: 'Gestión docente',
     items: [
+      { to: '/asistencia', icono: 'calendario', label: 'Asistencia mensual', roles: ['admin', 'directivo', 'profesor'] },
       { to: '/grades', icono: 'lapiz', label: 'Calificaciones', roles: ['admin', 'directivo', 'profesor'] },
       { to: '/personalidad', icono: 'informe', label: 'Informe de personalidad', roles: ['admin', 'directivo', 'profesor'] },
     ],
@@ -81,6 +82,7 @@ const TITULOS = {
   '/students': ['Gestión pedagógica', 'Ficha del alumno'],
   '/subjects': ['Gestión pedagógica', 'Asignaturas'],
   '/grades': ['Gestión docente', 'Calificaciones'],
+  '/asistencia': ['Gestión docente', 'Asistencia mensual'],
   '/periods': ['Gestión pedagógica', 'Períodos'],
   '/personalidad': ['Gestión docente', 'Informe de personalidad'],
   '/personalidad/pauta': ['Gestión docente', 'Pauta del informe de personalidad'],

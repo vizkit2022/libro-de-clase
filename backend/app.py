@@ -73,6 +73,7 @@ def create_app():
     from routes.personalidad import personalidad_bp
     from routes.registro import registro_bp
     from routes.autoonboarding import autoonboarding_bp
+    from routes.asistencia import asistencia_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(recuperar_bp, url_prefix='/api/auth/recuperar')
@@ -99,6 +100,7 @@ def create_app():
     app.register_blueprint(personalidad_bp, url_prefix='/api/personalidad')
     app.register_blueprint(registro_bp, url_prefix='/api/registro')
     app.register_blueprint(autoonboarding_bp, url_prefix='/api/autoonboarding')
+    app.register_blueprint(asistencia_bp, url_prefix='/api/asistencia')
     app.register_blueprint(sitio_bp)
 
     # ── Auditoría: registra cambios y descargas de cada request ──────────────

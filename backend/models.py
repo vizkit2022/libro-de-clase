@@ -1684,3 +1684,25 @@ class DatoEjemplo(db.Model):
     school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
     tabla = db.Column(db.String(50), nullable=False)
     registro_id = db.Column(db.Integer, nullable=False)
+
+
+class Asistencia(db.Model):
+    """Asistencia diaria de un alumno en su curso.
+
+    Una fila por alumno, curso y día. estado: 'P' presente, 'A' ausente.
+    Sin fila = día aún no registrado.
+    """
+    __tablename__ = 'asistencias'
+    __table_args__ = (db.UniqueConstraint('student_id', 'course_id', 'fecha',
+                                          name='uq_asistencia_alumno_dia'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
+    course_id = db.Column(db.Integer, db.ForeignKey('courses.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    fecha = db.Column(db.Date, nullable=False, index=True)
+    estado = db.Column(db.String(1), nullable=False, default='P')
+    registrado_por = db.Column(db.Integer, db.ForeignKey('users.id'))
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+ASISTENCIA_ESTADOS = ('P', 'A')
