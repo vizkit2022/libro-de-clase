@@ -8,7 +8,7 @@ import PersonalSection from './sections/PersonalSection';
 import FamilySection from './sections/FamilySection';
 import MedicalSection from './sections/MedicalSection';
 import PermissionsSection from './sections/PermissionsSection';
-import DocumentsSection from './sections/DocumentsSection';
+import DocumentsSection, { CertificadosSection } from './sections/DocumentsSection';
 import FichaPrintView from './FichaPrintView';
 import PagosSection from '../Cobros/PagosSection';
 import HistorialTimeline from '../../components/UI/HistorialTimeline';
@@ -393,6 +393,7 @@ export default function StudentFichaPage() {
             {section === 'medico' && <MedicalSection {...sectionProps} />}
             {section === 'permisos' && <PermissionsSection {...sectionProps} />}
             {section === 'archivos' && <DocumentsSection {...sectionProps} />}
+            {section === 'certificados' && <CertificadosSection {...sectionProps} />}
             {section === 'pagos' && ROLES_PAGOS.includes(user?.role) && (
               <PagosSection studentId={id} showToast={showToast} />
             )}

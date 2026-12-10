@@ -2,7 +2,7 @@
 // Se muestra únicamente con @media print; el usuario puede "Guardar como PDF" desde el diálogo de impresión.
 import React from 'react';
 import { fmtDate, fmtDateTime, fmtBytes } from './fichaShared';
-import { FICHA_SECTIONS, TIPOS_ADMISION, ESTADOS_MATRICULA, AUTH_STATUSES, STATUS_CHIP } from './fichaOptions';
+import { FICHA_SECTIONS, TIPOS_ADMISION, ESTADOS_MATRICULA, AUTH_STATUSES, STATUS_CHIP, CATEGORIAS_CERTIFICADO } from './fichaOptions';
 
 const optLabel = (opts) => (v) => (opts.find(o => o.value === v) || {}).label || v;
 
@@ -251,9 +251,14 @@ function PermissionsPrint({ ficha }) {
   );
 }
 
-function DocumentsPrint({ ficha }) {
-  const docs = ficha.documents || [];
-  if (!docs.length) return <p className="fp-empty">No hay documentos adjuntos.</p>;
+function CertificadosPrint({ ficha }) {
+  return <DocumentsPrint ficha={ficha} filtro={d => CATEGORIAS_CERTIFICADO.includes(d.category)}
+    vacio="No hay certificados." />;
+}
+
+function DocumentsPrint({ ficha, filtro, vacio = 'No hay documentos adjuntos.' }) {
+  const docs = (ficha.documents || []).filter(filtro || (() => true));
+  if (!docs.length) return <p className="fp-empty">{vacio}</p>;
   return (
     <table className="fp-table">
       <thead>
@@ -279,6 +284,7 @@ const RENDERERS = {
   medico: MedicalPrint,
   permisos: PermissionsPrint,
   archivos: DocumentsPrint,
+  certificados: CertificadosPrint,
 };
 
 /**

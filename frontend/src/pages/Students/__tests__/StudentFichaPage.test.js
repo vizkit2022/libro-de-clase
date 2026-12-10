@@ -214,3 +214,23 @@ test('menú Descargar ofrece ficha completa / sección actual e imprime', async 
     jest.useRealTimers();
   }
 });
+
+test('Certificados muestra solo los certificados y sube con esa categoría', async () => {
+  mockApi({ ...FICHA, documents: [
+    { id: 41, title: 'Certificado de alumno regular 2026', filename: 'alumno_regular.png', mime_type: 'image/png',
+      size_bytes: 1024, category: 'Certificado de alumno regular', created_at: '2026-12-10T10:00:00' },
+    { id: 42, title: 'Informe de notas 1° semestre', filename: 'notas.pdf', mime_type: 'application/pdf',
+      size_bytes: 2048, category: 'Informe de notas', created_at: '2026-07-01T10:00:00' },
+  ] });
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByRole('heading', { level: 1 });
+  await goTo(user, 'Certificados');
+  await ui().findByRole('heading', { level: 3, name: /^\W*Certificados$/u });
+  expect(ui().getByText('Certificado de alumno regular 2026')).toBeInTheDocument();
+  expect(ui().queryByText('Informe de notas 1° semestre')).not.toBeInTheDocument();
+  // Al elegir un archivo, la categoría llega ya puesta en «Certificado de alumno regular»
+  const archivo = new File(['x'], 'alumno.png', { type: 'image/png' });
+  await user.upload(ui().getByLabelText('Seleccionar documento'), archivo);
+  expect(await ui().findByLabelText('Categoría')).toHaveValue('Certificado de alumno regular');
+});

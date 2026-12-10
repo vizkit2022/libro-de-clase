@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import axios from 'axios';
 import { errMsg, fmtDateTime, fmtBytes, fetchDocument, docExtension, fileIcon } from '../fichaShared';
-import { CATEGORIAS_DOCUMENTO, DOC_EXTENSIONS, DOC_MAX_BYTES } from '../fichaOptions';
+import { CATEGORIAS_DOCUMENTO, CATEGORIAS_CERTIFICADO, DOC_EXTENSIONS, DOC_MAX_BYTES } from '../fichaOptions';
 
 const ACCEPT = DOC_EXTENSIONS.map(e => `.${e}`).join(',');
 
@@ -14,11 +14,11 @@ function validateFile(file) {
 }
 
 /* ───────── Zona de subida ───────── */
-function UploadZone({ studentId, showToast, reload }) {
+function UploadZone({ studentId, showToast, reload, categoriaInicial = 'Otro' }) {
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Otro');
+  const [category, setCategory] = useState(categoriaInicial);
   const [description, setDescription] = useState('');
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ function UploadZone({ studentId, showToast, reload }) {
     if (f) choose(f);
   };
 
-  const clear = () => { setFile(null); setTitle(''); setDescription(''); setCategory('Otro'); };
+  const clear = () => { setFile(null); setTitle(''); setDescription(''); setCategory(categoriaInicial); };
 
   const upload = async () => {
     const err = validateFile(file);
@@ -198,8 +198,9 @@ function EditDocModal({ doc, studentId, onClose, onDone, showToast }) {
   );
 }
 
-export default function DocumentsSection({ ficha, canEdit, studentId, showToast, reload }) {
-  const docs = ficha.documents || [];
+export default function DocumentsSection({ ficha, canEdit, studentId, showToast, reload,
+  filtro, titulo = 'Archivos y Documentos', icono = '📁', categoriaInicial = 'Otro' }) {
+  const docs = (ficha.documents || []).filter(filtro || (() => true));
   const [editing, setEditing] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -231,11 +232,12 @@ export default function DocumentsSection({ ficha, canEdit, studentId, showToast,
   return (
     <section className="fc">
       <header className="fc-head">
-        <h3 className="fc-title"><span className="fc-icon" aria-hidden="true">📁</span>Archivos y Documentos</h3>
+        <h3 className="fc-title"><span className="fc-icon" aria-hidden="true">{icono}</span>{titulo}</h3>
         <span className="fc-count">{docs.length} {docs.length === 1 ? 'archivo' : 'archivos'}</span>
       </header>
       <div className="fc-body">
-        {canEdit && <UploadZone studentId={studentId} showToast={showToast} reload={reload} />}
+        {canEdit && <UploadZone studentId={studentId} showToast={showToast} reload={reload}
+          categoriaInicial={categoriaInicial} />}
 
         <div className="doc-table-wrap">
           <table className="doc-table">
@@ -292,5 +294,14 @@ export default function DocumentsSection({ ficha, canEdit, studentId, showToast,
           onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />
       )}
     </section>
+  );
+}
+
+// Sección «Certificados»: los mismos documentos, filtrados por categoría de certificado
+export function CertificadosSection(props) {
+  return (
+    <DocumentsSection {...props}
+      filtro={d => CATEGORIAS_CERTIFICADO.includes(d.category)}
+      titulo="Certificados" icono="📜" categoriaInicial="Certificado de alumno regular" />
   );
 }

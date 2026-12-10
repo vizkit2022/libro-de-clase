@@ -88,6 +88,9 @@ export const CATEGORIAS_DOCUMENTO = [
   'Otro',
 ];
 
+// Documentos que aparecen en la sección «Certificados» de la ficha
+export const CATEGORIAS_CERTIFICADO = ['Certificado de alumno regular', 'Certificado de nacimiento'];
+
 export const DOC_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'heic'];
 export const DOC_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -110,4 +113,5 @@ export const FICHA_SECTIONS = [
   { key: 'medico', icon: '🩺', label: 'Antecedentes Médicos' },
   { key: 'permisos', icon: '✅', label: 'Permisos' },
   { key: 'archivos', icon: '📁', label: 'Archivos y Documentos' },
+  { key: 'certificados', icon: '📜', label: 'Certificados' },
 ];
