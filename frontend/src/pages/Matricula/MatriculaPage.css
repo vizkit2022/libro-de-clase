@@ -5,7 +5,7 @@
 .mt-texto { font-size: 13.5px; color: #2B1B14; line-height: 1.55; margin: 0 0 12px; }
 .mt-lista { margin: 0 0 14px; padding-left: 20px; font-size: 13px; color: #5C463A; line-height: 1.6; }
 
-.mt-grid { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 16px; align-items: start; }
+.mt-grid { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 16px; align-items: start; }
 
 /* Lista de cursos */
 .mt-cursos { padding: 0 !important; overflow: hidden; }
@@ -14,7 +14,7 @@
   text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid #F3F0EC;
 }
 .mt-curso {
-  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 15px 10px 12px;
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px 10px 10px;
   border: none; border-top: 1px solid #F7F6F4; border-left: 3px solid transparent;
   background: transparent; cursor: pointer; font-family: inherit; text-align: left;
 }
