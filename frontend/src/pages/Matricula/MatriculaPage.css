@@ -149,3 +149,10 @@
   color: #2B1B14; background: #fff;
 }
 .mt-correo small.mt-correo-err { color: #B42318; }
+
+/* Buscador de alumnos del curso */
+.mt-buscar {
+  width: 210px; padding: 6px 10px; border: 1px solid #ECE8E3; border-radius: 8px;
+  font-size: 13px; font-family: inherit; color: #2B1B14; background: #fff;
+}
+.mt-buscar:focus { outline: none; border-color: #2B1B14; }

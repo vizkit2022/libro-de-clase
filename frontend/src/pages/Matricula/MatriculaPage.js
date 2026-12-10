@@ -32,6 +32,8 @@ const inp = {
 };
 
 const nombreDe = (a) => `${a.nombre} ${a.apellido}`.trim();
+// Para buscar sin importar tildes ni mayúsculas
+const textoSinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 // ── Menú "⋯" de cada fila ───────────────────────────────────────────
 // Posición fija calculada desde el botón: así no lo recorta el scroll horizontal de la tabla.
@@ -355,6 +357,7 @@ export default function MatriculaPage() {
   const [cargando, setCargando] = useState(true);
   const [toast, setToast] = useState(null);
   const [filtro, setFiltro] = useState('todos');
+  const [busqueda, setBusqueda] = useState('');
 
   const [nuevo, setNuevo] = useState(null);
   const [accion, setAccion] = useState(null);       // { tipo, alumno }
@@ -540,8 +543,14 @@ export default function MatriculaPage() {
   const nActivos = cuenta(a => a.estado === 'activo');
   const nPorConfirmar = cuenta(a => a.estado === 'por_confirmar');
   const nInactivos = alumnos.length - nActivos - nPorConfirmar;
-  const visibles = alumnos.filter(a => filtro === 'todos'
+  const porEstado = alumnos.filter(a => filtro === 'todos'
     || (filtro === 'vigentes' ? VIGENTES.includes(a.estado) : !VIGENTES.includes(a.estado)));
+  const busq = textoSinTildes(busqueda);
+  const rutBusq = busqueda.replace(/[^0-9k]/gi, '').toLowerCase();
+  const visibles = busq || rutBusq
+    ? porEstado.filter(a => textoSinTildes(nombreDe(a)).includes(busq)
+        || (rutBusq.length >= 2 && String(a.rut || '').replace(/[^0-9k]/gi, '').toLowerCase().includes(rutBusq)))
+    : porEstado;
 
   return (
     <div className="mt">
@@ -638,6 +647,11 @@ export default function MatriculaPage() {
                   {nInactivos > 0 && ` · ${nInactivos} ${nInactivos === 1 ? 'inactivo' : 'inactivos'}`}
                 </p>
               </div>
+              {alumnos.length > 0 && (
+                <input type="search" className="mt-buscar" value={busqueda}
+                  placeholder="Buscar por nombre o RUT" aria-label="Buscar alumno"
+                  onChange={e => setBusqueda(e.target.value)} />
+              )}
               {nInactivos > 0 && (
                 <select value={filtro} onChange={e => setFiltro(e.target.value)} className="mt-filtro"
                   aria-label="Filtrar por estado">
@@ -672,7 +686,9 @@ export default function MatriculaPage() {
 
             {!visibles.length ? (
               <p className="ui-vacio" style={{ padding: 36 }}>
-                {alumnos.length ? 'No hay alumnos con este filtro.' : 'Este curso no tiene alumnos matriculados.'}
+                {!alumnos.length
+                  ? 'Este curso no tiene alumnos matriculados.'
+                  : busqueda.trim() ? `Ningún alumno coincide con «${busqueda.trim()}».` : 'No hay alumnos con este filtro.'}
               </p>
             ) : (
               <div className="mt-tabla-wrap">

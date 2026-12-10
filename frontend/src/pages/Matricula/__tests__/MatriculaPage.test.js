@@ -254,3 +254,28 @@ test('el profesor no ve el botón de enviar ficha', async () => {
   await screen.findByText(/Activa, Ana/);
   expect(screen.queryByRole('button', { name: /Enviar ficha de/ })).not.toBeInTheDocument();
 });
+
+test('el buscador filtra alumnos por nombre sin tildes y por RUT', async () => {
+  renderPage();
+  await screen.findByText(/Activa, Ana/);
+  const buscar = screen.getByRole('searchbox', { name: 'Buscar alumno' });
+
+  await userEvent.type(buscar, 'pendiente');
+  expect(screen.getByText(/Pendiente, Pablo/)).toBeInTheDocument();
+  expect(screen.getByText(/Pendiente Dos, Rita/)).toBeInTheDocument();
+  expect(screen.queryByText(/Activa, Ana/)).not.toBeInTheDocument();
+
+  await userEvent.clear(buscar);
+  await userEvent.type(buscar, 'raul');   // «Raúl» sin tilde
+  expect(screen.getByText(/Retirado, Raúl/)).toBeInTheDocument();
+  expect(screen.queryByText(/Pendiente, Pablo/)).not.toBeInTheDocument();
+
+  await userEvent.clear(buscar);
+  await userEvent.type(buscar, '2-7');    // RUT de Pablo, con o sin puntos y guion
+  expect(screen.getByText(/Pendiente, Pablo/)).toBeInTheDocument();
+  expect(screen.queryByText(/Activa, Ana/)).not.toBeInTheDocument();
+
+  await userEvent.clear(buscar);
+  await userEvent.type(buscar, 'zzzz');
+  expect(screen.getByText(/Ningún alumno coincide con «zzzz»/)).toBeInTheDocument();
+});
