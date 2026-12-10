@@ -1706,3 +1706,46 @@ class Asistencia(db.Model):
 
 
 ASISTENCIA_ESTADOS = ('P', 'A')
+
+
+# ── Cobros del colegio a las familias (matrícula, centro de padres, mensualidades) ──
+
+# clave → (nombre, es mensual)
+CONCEPTOS_COBRO = {
+    'matricula': ('Matrícula', False),
+    'cpa': ('Centro de padres', False),
+    'colegiatura': ('Colegiatura mensual', True),
+    'cpa_mensual': ('Cuota mensual centro de padres', True),
+}
+
+
+class CobroConcepto(db.Model):
+    """Valor de un concepto de cobro para un año. Solo los activos se cobran al alumno."""
+    __tablename__ = 'cobro_conceptos'
+    __table_args__ = (db.UniqueConstraint('school_id', 'year', 'concepto', name='uq_cobro_concepto'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False)
+    concepto = db.Column(db.String(20), nullable=False)    # clave de CONCEPTOS_COBRO
+    monto = db.Column(db.Integer, default=0)                # CLP (por cuota si es mensual)
+    activo = db.Column(db.Boolean, default=False)
+    cuotas = db.Column(db.Integer, default=10)              # solo mensuales
+    mes_inicio = db.Column(db.Integer, default=3)           # 3 = marzo
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PagoAlumno(db.Model):
+    """Pago registrado de un alumno. cuota = 0 en cobros únicos, 1..n en mensuales."""
+    __tablename__ = 'pagos_alumno'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    concepto = db.Column(db.String(20), nullable=False)
+    cuota = db.Column(db.Integer, default=0)
+    monto = db.Column(db.Integer, nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    medio = db.Column(db.String(30))                        # Efectivo | Transferencia | ...
+    nota = db.Column(db.String(300))
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)

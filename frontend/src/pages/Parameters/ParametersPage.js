@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import EstadoIA from './EstadoIA';
+import CobrosConfig from '../Cobros/CobrosConfig';
 
 export default function ParametersPage() {
   const { school, updateSchool } = useAuth();
@@ -201,6 +202,8 @@ export default function ParametersPage() {
           </button>
         </div>
       </form>
+
+      <CobrosConfig onToast={showToast} />
 
       {toast && (
         <div className="toast-container">

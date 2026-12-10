@@ -9,6 +9,7 @@ import HistorialTimeline from '../../components/UI/HistorialTimeline';
 import { Icono } from '../../components/Layout/iconos';
 import '../../components/UI/ui.css';
 import './MatriculaPage.css';
+import { bajarInformePagos } from '../Cobros/cobros';
 
 // Estados de cada fila de la planilla de importación
 const ESTADOS = {
@@ -459,6 +460,12 @@ export default function MatriculaPage() {
             {totalPorConfirmar > 0 && <> · <b style={{ color: '#7A4B00' }}>{totalPorConfirmar} por confirmar</b></>}
           </p>
         </div>
+        {puedeEditar && (
+          <button type="button" className="ui-btn" title="Excel con lo pagado y lo pendiente por alumno"
+            onClick={() => bajarInformePagos(year).catch(e => aviso(e.message, 'err'))}>
+            <Icono nombre="bajar" tam={15} /> Informe de pagos
+          </button>
+        )}
         {!soloLectura && (
           <>
             <button onClick={bajarPlantilla} className="ui-btn">

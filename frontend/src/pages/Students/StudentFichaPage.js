@@ -10,6 +10,7 @@ import MedicalSection from './sections/MedicalSection';
 import PermissionsSection from './sections/PermissionsSection';
 import DocumentsSection from './sections/DocumentsSection';
 import FichaPrintView from './FichaPrintView';
+import PagosSection from '../Cobros/PagosSection';
 import HistorialTimeline from '../../components/UI/HistorialTimeline';
 import descargarArchivo from '../CargaAcademica/descargar';
 import { useUserPhoto } from '../../components/UserAvatar/UserAvatar';
@@ -133,6 +134,9 @@ function FichaHeader({ ficha, photoUrl }) {
 // Historial y ficha oficial en PDF: solo para el personal del colegio
 const ROLES_STAFF = ['admin', 'directivo', 'profesor'];
 const HISTORIAL_SECTION = { key: 'historial', icon: '🕘', label: 'Historial' };
+// Pagos de la familia: información financiera, solo administración
+const PAGOS_SECTION = { key: 'pagos', icon: '💳', label: 'Pagos' };
+const ROLES_PAGOS = ['admin', 'directivo'];
 
 function DownloadMenu({ sectionLabel, onPrint, onPdf, pdfYear }) {
   const [open, setOpen] = useState(false);
@@ -203,7 +207,9 @@ export default function StudentFichaPage() {
   const { school, user, anio } = useAuth();
   const esStaff = ROLES_STAFF.includes(user?.role);
   const pdfYear = anio || new Date().getFullYear();
-  const sections = esStaff ? [...FICHA_SECTIONS, HISTORIAL_SECTION] : FICHA_SECTIONS;
+  const sections = [...FICHA_SECTIONS,
+    ...(ROLES_PAGOS.includes(user?.role) ? [PAGOS_SECTION] : []),
+    ...(esStaff ? [HISTORIAL_SECTION] : [])];
   const primary = '#2B1B14'; // color del sistema recreo.edu, igual para todos los colegios
 
   const [ficha, setFicha] = useState(null);
@@ -387,6 +393,9 @@ export default function StudentFichaPage() {
             {section === 'medico' && <MedicalSection {...sectionProps} />}
             {section === 'permisos' && <PermissionsSection {...sectionProps} />}
             {section === 'archivos' && <DocumentsSection {...sectionProps} />}
+            {section === 'pagos' && ROLES_PAGOS.includes(user?.role) && (
+              <PagosSection studentId={id} showToast={showToast} />
+            )}
             {section === 'historial' && esStaff && (
               <section className="fc">
                 <div className="fc-head">
