@@ -659,7 +659,36 @@ def build_ficha_pdf(student_id, year=None):
     return buf.getvalue()
 
 
-# ── Comprobante de matrícula + opción de religión (1 hoja) ─────────────────
+# ── Comprobante de matrícula + encuesta de religión (1 hoja horizontal) ────
+#
+# Hoja A4 apaisada partida en dos: a la izquierda el comprobante que se lleva
+# la familia (con el recuadro "Importante"), a la derecha la encuesta de
+# clases de religión que se devuelve firmada al colegio (Decreto 924/1983).
+# Una línea de corte punteada separa ambas mitades.
+
+IMPORTANTE_COMPROBANTE = (
+    'Al elegir libremente por este Colegio, lo obliga a cumplir con todas las '
+    'Disposiciones, Protocolos y Reglamentos.',
+    'Entregar Lista de Útiles la primera semana de ingreso a clases.',
+    'Con fecha máxima 31 de Marzo, se debe presentar <b>obligatoriamente</b> un '
+    'Certificado Médico que indique que el niño(a) se presenta en condiciones para '
+    'realizar actividad física.',
+    'Estudiantes con algún tipo de Enfermedad, Condición o Patología, presentar Informe '
+    'de Especialista con sugerencias y/o recomendaciones (Obligatorio).',
+    'Alumnos(as) con Evaluación Diferenciada, presentar informe de Especialista + '
+    'certificado que solicita Evaluación Diferenciada.',
+    'Hay que recordar que es obligación del Apoderado(a) notificar personalmente cambio '
+    'de domicilio, números telefónicos, apoderado(a) y/o medidas cautelares '
+    '(si existiesen).',
+)
+
+OPCIONES_RELIGION = (
+    ('evangelica', 'Clases de religión evangélica'),
+    ('catolica', 'Clases de religión católica'),
+    ('otra', 'Clases de otra religión con programa de estudios aprobado. Señale cual:'),
+    ('ninguna', 'No opto por clases de religión'),
+)
+
 
 def _casilla(marcada, lado=4.2 * mm):
     st = ParagraphStyle('x', fontName='Helvetica-Bold', fontSize=10, leading=10,
@@ -674,27 +703,30 @@ def _casilla(marcada, lado=4.2 * mm):
     return t
 
 
-def _firmas(E, izq, der):
-    lw = 70 * mm
-
-    def linea(etq, nom):
-        return [Spacer(1, 14 * mm),
-                Table([['']], colWidths=[lw], rowHeights=[1],
-                      style=[('LINEABOVE', (0, 0), (-1, -1), 0.7, GRIS_TXT)]),
-                Paragraph(escape(etq), E.firma),
-                Paragraph(escape(nom) if nom else '&nbsp;', E.firma)]
-    t = Table([[linea(*izq), '', linea(*der)]],
-              colWidths=[(ANCHO - 20 * mm) / 2, 20 * mm, (ANCHO - 20 * mm) / 2])
-    t.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-    ]))
-    return t
+def _opcion_religion(auth_estado, credo):
+    """Qué fila de la encuesta marcar según la ficha. None = dejar en blanco."""
+    if auth_estado == 'rechazado':
+        return 'ninguna'
+    c = (credo or '').lower()
+    if any(x in c for x in ('ningun', 'no opto', 'agnost', 'ateo', 'sin religi')):
+        return 'ninguna'
+    if auth_estado != 'autorizado' and not c:
+        return None
+    if 'evang' in c or 'cristian' in c or 'protest' in c:
+        return 'evangelica'
+    if 'catol' in c or 'católic' in c:
+        return 'catolica'
+    if c:
+        return 'otra'
+    return None
 
 
 def build_comprobante_pdf(student_id, year=None):
-    """Una sola hoja A4: comprobante de matrícula del año + declaración de opción
-    de clases de religión (Decreto 924/1983), con los datos ya completados."""
+    """Una hoja A4 horizontal: comprobante de matrícula + encuesta sobre clases de
+    religión, con los datos de la ficha ya completados."""
+    from reportlab.lib.pagesizes import landscape
+    from routes.carga_academica import _logo_flowable
+
     alumno = db.session.get(User, student_id)
     if alumno is None:
         raise ValueError('Alumno no encontrado')
@@ -714,112 +746,247 @@ def build_comprobante_pdf(student_id, year=None):
     if year is None:
         year = (en.year if en is not None and en.year else None) or \
             (curso.year if curso is not None and curso.year else None) or date.today().year
-    estado = _estado_matricula(en, profile)
 
     E = _Estilos(_hex(getattr(school, 'primary_color', None)))
-    hoy = date.today()
     P = profile or StudentProfile()
-    nombre = ' '.join(x for x in [alumno.first_name, alumno.last_name] if x)
+    hoy = date.today()
     colegio = school.name if school else 'el establecimiento'
-    curso_nom = curso.name if curso else None
+    nombre = ' '.join(x for x in [alumno.first_name, alumno.last_name] if x)
+    nombre_lista = ', '.join(x for x in [alumno.last_name, alumno.first_name] if x)
+    curso_nom = curso.name if curso else ''
 
-    texto = ParagraphStyle('texto', parent=E.val, fontSize=10.5, leading=15)
+    titular = next((m for m in familia if m.guardian_role == 'titular'), None) \
+        or next((m for m in familia if m.relationship in ('Madre', 'Padre', 'Tutor legal')), None)
+    apoderado = titular.full_name if titular else ''
 
-    story = _encabezado(E, school, year, curso, profile, en, estado,
-                        titulo='Comprobante de Matrícula')
-    story.append(Spacer(1, 2 * mm))
-
-    # ── Estudiante
-    f_nac = _fecha(alumno.birth_date)
-    edad = _edad(alumno.birth_date, hoy)
-    if f_nac and edad is not None:
-        f_nac = f'{f_nac}  ({edad} años)'
-    story.append(_seccion(E, 'Datos del estudiante'))
-    story.append(_grilla(E, [
-        [('Apellidos', alumno.last_name, 2, True), ('Nombres', alumno.first_name, 2, True)],
-        [('N° identificación', alumno.rut), ('Fecha de nacimiento', f_nac),
-         ('Nacionalidad', P.nationality), ('Curso ' + str(year), curso_nom, 1, True)],
-        [('Dirección', alumno.address, 2), ('Comuna', P.comuna),
-         ('Colegio de procedencia', P.previous_school)],
-    ]))
-
-    # ── Apoderado
-    titular = next((m for m in familia if m.guardian_role == 'titular'), None)
-    if titular is None:
-        titular = next((m for m in familia if m.relationship in ('Madre', 'Padre', 'Tutor legal')), None)
-    T = titular or StudentFamilyMember(first_name='')
-    story.append(_seccion(E, 'Apoderado'))
-    story.append(_grilla(E, [
-        [('Nombre', T.full_name if titular else None, 2, True), ('N° identificación', T.rut),
-         ('Parentesco', _parentesco(titular))],
-        [('Teléfono', _tel(T.phone)), ('Correo electrónico', T.email, 2),
-         ('Comuna', T.comuna)],
-    ]))
-
-    # ── Constancia
     f_mat = getattr(en, 'enrollment_date', None) if en is not None else None
-    f_mat = f_mat or (P.enrollment_date if profile else None)
-    n_mat = P.matricula_number if profile else None
-    constancia = (
-        f'Se deja constancia que el/la estudiante <b>{escape(nombre)}</b>'
-        + (f', N° de identificación <b>{escape(alumno.rut)}</b>' if alumno.rut else '')
-        + f', queda matriculado(a) en <b>{escape(curso_nom or "______________")}</b> para el '
-        f'año escolar <b>{year}</b> en {escape(colegio)}'
-        + (f', con matrícula N° <b>{escape(str(n_mat))}</b>' if n_mat else '')
-        + (f', con fecha <b>{_fecha(f_mat)}</b>' if f_mat else '')
-        + '.')
-    story.append(_seccion(E, 'Constancia de matrícula'))
-    story.append(Spacer(1, 1 * mm))
-    story.append(Paragraph(constancia, texto))
+    f_mat = f_mat or P.enrollment_date or hoy
+    fecha = _fecha(f_mat).replace('-', '/')
 
-    # ── Religión
     rel = next((a for a in auths if a.template is not None and a.template.key == 'religion'), None) \
         or next((a for a in auths if 'religi' in (a.title or '').lower()), None)
-    st_rel = (rel.status or '').lower() if rel else ''
-    si, no = st_rel == 'autorizado', st_rel == 'rechazado'
-    apod = escape(T.full_name) if titular else '____________________________________'
-    rut_apod = escape(T.rut) if titular and T.rut else '________________'
-
-    story.append(_seccion(E, f'Clases de religión {year}'))
-    story.append(Spacer(1, 1 * mm))
-    story.append(Paragraph(
-        f'Yo, <b>{apod}</b>, N° de identificación <b>{rut_apod}</b>, apoderado(a) de '
-        f'<b>{escape(nombre)}</b>, alumno(a) de <b>{escape(curso_nom or "______________")}</b>, '
-        f'declaro mi opción respecto de las clases de religión para el año escolar <b>{year}</b>, '
-        'según lo dispuesto en el Decreto Supremo N° 924 de 1983 del Ministerio de Educación:',
-        texto))
-    story.append(Spacer(1, 2.5 * mm))
-    opc = ParagraphStyle('opc', parent=texto, fontSize=11)
     credo = _txt(P.religion)
-    opciones = Table([
-        [_casilla(si), Paragraph('<b>SÍ</b> deseo que mi pupilo(a) asista a clases de religión.', opc)],
-        [_casilla(no), Paragraph('<b>NO</b> deseo que mi pupilo(a) asista a clases de religión. '
-                                 'Realizará una actividad pedagógica alternativa.', opc)],
-    ], colWidths=[9 * mm, ANCHO - 9 * mm])
-    opciones.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-        ('TOPPADDING', (0, 0), (-1, -1), 2.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
-    ]))
-    story.append(opciones)
-    story.append(Spacer(1, 1.5 * mm))
-    story.append(Paragraph(
-        'Credo o religión de la familia: '
-        + (f'<b>{escape(credo)}</b>' if credo else '__________________________________'),
-        texto))
-    story.append(Paragraph(
-        'Esta opción se mantiene durante el año escolar y puede modificarse por escrito '
-        'ante la dirección del establecimiento.', E.small_g))
+    marca = _opcion_religion((rel.status or '').lower() if rel else '', credo)
 
-    story.append(Spacer(1, 2 * mm))
-    story.append(_firmas(E, ('Firma del apoderado', titular.full_name if titular else ''),
-                         ('Firma y timbre del establecimiento', colegio if school else '')))
+    # ── Medidas
+    pagina = landscape(A4)
+    M = 10 * mm
+    GAP = 12 * mm
+    COL = (pagina[0] - 2 * M - GAP) / 2
+    NEGRO = colors.HexColor('#111111')
+
+    def st(nombre_st, **kw):
+        base = dict(fontName='Helvetica', fontSize=9, leading=11.5, textColor=NEGRO)
+        base.update(kw)
+        return ParagraphStyle(nombre_st, **base)
+
+    S = {
+        'esc': st('esc', fontName='Helvetica-Bold', fontSize=9.5, leading=11.5),
+        'esc_d': st('escd', fontSize=8.2, leading=10, textColor=colors.HexColor('#333333')),
+        'tit': st('tit', fontName='Helvetica-Bold', fontSize=13, leading=16,
+                  textColor=E.primario_txt, alignment=TA_CENTER),
+        'lbl': st('lbl', fontName='Helvetica-Bold', fontSize=9.5),
+        'val': st('val', fontSize=10, leading=12),
+        'val_b': st('valb', fontName='Helvetica-Bold', fontSize=10, leading=12),
+        'cert': st('cert', fontSize=10.5, leading=14.5),
+        'imp_t': st('impt', fontName='Helvetica-Bold', fontSize=9.5, leading=12),
+        'imp': st('imp', fontSize=8.4, leading=10.4),
+        'txt': st('txt', fontSize=8.6, leading=10.8),
+        'sub': st('sub', fontName='Helvetica-Bold', fontSize=9.5, leading=12),
+        'chico': st('chico', fontSize=7.8, leading=9.6, textColor=colors.HexColor('#333333')),
+        'firma': st('firma', fontSize=8, leading=9.6, textColor=GRIS_LBL, alignment=TA_CENTER),
+        'x': st('x', fontName='Helvetica-Bold', fontSize=12, leading=12, alignment=TA_CENTER),
+    }
+
+    def caja(filas, anchos, estilo=()):
+        t = Table(filas, colWidths=anchos)
+        t.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.6, NEGRO),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 5), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('TOPPADDING', (0, 0), (-1, -1), 3.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            *estilo,
+        ]))
+        return t
+
+    def linea_firma(etq, nom, ancho):
+        return [Spacer(1, 9 * mm),
+                Paragraph(escape(nom) if nom else '&nbsp;', S['firma']),
+                Table([['']], colWidths=[ancho], rowHeights=[1],
+                      style=[('LINEABOVE', (0, 0), (-1, -1), 0.7, NEGRO)]),
+                Paragraph(escape(etq), S['firma'])]
+
+    def v(x):
+        return escape(x) if x else '&nbsp;'
+
+    # ── Encabezado del colegio (va en ambas mitades)
+    def encabezado():
+        datos = []
+        if school and school.subtitulo:
+            datos.append(school.subtitulo)
+        dir_tel = ' – '.join(x for x in [
+            school.address if school else None,
+            f'Fono: {school.phone}' if school and school.phone else None] if x)
+        if dir_tel:
+            datos.append(dir_tel)
+        if school and school.email:
+            datos.append(f'Email: {school.email}')
+        izq = [Paragraph(escape(colegio.upper()), S['esc'])] + \
+            [Paragraph(escape(d), S['esc_d']) for d in datos]
+        logo = _logo_flowable(school, Image, 15 * mm) if school else None
+        if logo is not None and logo.drawWidth > 26 * mm:
+            k = 26 * mm / logo.drawWidth
+            logo.drawWidth *= k
+            logo.drawHeight *= k
+        if logo is None:
+            return Table([[izq]], colWidths=[COL], style=[
+                ('LEFTPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+                ('LINEBELOW', (0, 0), (-1, -1), 1.2, E.primario)])
+        wl = logo.drawWidth + 3 * mm
+        return Table([[izq, logo]], colWidths=[COL - wl, wl], style=[
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('LINEBELOW', (0, 0), (-1, -1), 1.2, E.primario)])
+
+    # ════ Mitad izquierda: comprobante ════════════════════════════════════
+    izq = [encabezado(), Spacer(1, 3 * mm),
+           Paragraph(f'COMPROBANTE DE MATRÍCULA {year}', S['tit']), Spacer(1, 2.5 * mm)]
+
+    w1 = 24 * mm
+    jornada = Table([
+        [_casilla(False, 3.6 * mm), Paragraph('Mañana', S['val'])],
+        [_casilla(False, 3.6 * mm), Paragraph('Tarde', S['val'])],
+    ], colWidths=[5.5 * mm, 18 * mm], style=[
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 1), ('BOTTOMPADDING', (0, 0), (-1, -1), 1)])
+    wc = COL - w1 - 20 * mm - 26 * mm
+    izq.append(caja([
+        [Paragraph('Estudiante', S['lbl']), Paragraph(v(nombre_lista), S['val_b']), '', ''],
+        [Paragraph('RUN', S['lbl']), Paragraph(v(alumno.rut), S['val']),
+         Paragraph('N° Matr.', S['lbl']), Paragraph(v(_txt(P.matricula_number)), S['val'])],
+        [Paragraph(f'Curso {year}', S['lbl']), Paragraph(v(curso_nom), S['val_b']),
+         Paragraph('Jornada', S['lbl']), jornada],
+    ], [w1, wc, 20 * mm, 26 * mm], [
+        ('SPAN', (1, 0), (3, 0)),
+        ('BACKGROUND', (0, 0), (0, -1), E.tinte), ('BACKGROUND', (2, 1), (2, -1), E.tinte),
+    ]))
+    izq.append(Spacer(1, 3.5 * mm))
+    izq.append(Paragraph(
+        f'Se certifica que ha sido matriculado(a) en nuestro establecimiento, '
+        f'<b>{escape(colegio)}</b>, para el Año Escolar <b>{year}</b>.', S['cert']))
+    izq.append(Spacer(1, 1 * mm))
+
+    timbre = Table([[Paragraph('Timbre del<br/>establecimiento', S['firma'])]],
+                   colWidths=[30 * mm], rowHeights=[18 * mm], style=[
+                       ('BOX', (0, 0), (-1, -1), 0.6, GRIS_LINEA),
+                       ('ROUNDEDCORNERS', [9 * mm] * 4),
+                       ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')])
+    wf = COL - 36 * mm
+    izq.append(Table([[[Spacer(1, 2 * mm),
+                        Paragraph('Siendo matriculado(a) por:', S['cert'])]
+                       + linea_firma('Nombre y firma del apoderado(a)', apoderado, wf - 4 * mm),
+                       timbre]],
+                     colWidths=[wf, 36 * mm], style=[
+                         ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'), ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+                         ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+    izq.append(Spacer(1, 3.5 * mm))
+
+    puntos = [[Paragraph('•', S['imp']), Paragraph(t, S['imp'])] for t in IMPORTANTE_COMPROBANTE]
+    lista = Table(puntos, colWidths=[4 * mm, COL - 4 * mm - 12], style=[
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0.8), ('BOTTOMPADDING', (0, 0), (-1, -1), 0.8)])
+    izq.append(Table([[[Paragraph('Importante:', S['imp_t']), Spacer(1, 1 * mm), lista]]],
+                     colWidths=[COL], style=[
+                         ('BOX', (0, 0), (-1, -1), 0.8, NEGRO),
+                         ('LEFTPADDING', (0, 0), (-1, -1), 6), ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+                         ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 5)]))
+    izq.append(Spacer(1, 3 * mm))
+    izq.append(Paragraph(f'Fecha: <b>{fecha}</b>', S['val']))
+
+    # ════ Mitad derecha: encuesta de religión ═════════════════════════════
+    der = [encabezado(), Spacer(1, 3 * mm),
+           Paragraph('Estimado Padre, madre o apoderado:', S['sub']), Spacer(1, 1.2 * mm),
+           Paragraph('En todos los establecimientos educacionales del país <u>deberán ofrecerse '
+                     'obligatoriamente clases de Religión</u>. (Art. 3° Decreto N° 924, de 1983, '
+                     'del Ministerio de Educación).', S['txt']),
+           Spacer(1, 1.2 * mm),
+           Paragraph('La participación de los y las estudiantes en estas clases es una decisión de '
+                     'cada familia, de acuerdo con su credo. Por esta razón es que en el proceso de '
+                     'matrícula se le solicita responder la siguiente encuesta:', S['txt']),
+           Spacer(1, 2.5 * mm),
+           Paragraph('ENCUESTA SOBRE CLASES DE RELIGIÓN', S['tit']),
+           Spacer(1, 2 * mm)]
+    der.append(caja([
+        [Paragraph('Nombre del estudiante', S['lbl']), Paragraph(v(nombre_lista), S['val_b'])],
+        [Paragraph(f'Curso {year}', S['lbl']), Paragraph(v(curso_nom), S['val_b'])],
+    ], [40 * mm, COL - 40 * mm], [('BACKGROUND', (0, 0), (0, -1), E.tinte)]))
+    der.append(Spacer(1, 2 * mm))
+    der.append(Paragraph('1. Este establecimiento ofrece 2 horas semanales de clases de religión '
+                         'en el horario de clases.', S['txt']))
+    der.append(Paragraph('2. Marque con una X su preferencia para las clases de religión de su '
+                         'pupilo:', S['txt']))
+    der.append(Spacer(1, 1.5 * mm))
+
+    filas = [[Paragraph('OPCIONES', S['lbl']), Paragraph('PREFERENCIA', S['lbl'])]]
+    for clave, texto in OPCIONES_RELIGION:
+        celda = Paragraph(escape(texto), S['val'])
+        if clave == 'otra':
+            cual = escape(credo) if marca == 'otra' and credo else '_' * 28
+            celda = [celda, Paragraph(cual, S['val_b'])]
+        filas.append([celda, Paragraph('X' if marca == clave else '', S['x'])])
+    der.append(caja(filas, [COL - 32 * mm, 32 * mm], [
+        ('BACKGROUND', (0, 0), (-1, 0), E.tinte),
+        ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
+    ]))
+
+    wfd = (COL - 8 * mm) / 2
+    der.append(Table([[linea_firma('Nombre y firma del apoderado o tutor', apoderado, wfd),
+                       [Spacer(1, 9 * mm), Paragraph(fecha, S['firma']),
+                        Table([['']], colWidths=[wfd], rowHeights=[1],
+                              style=[('LINEABOVE', (0, 0), (-1, -1), 0.7, NEGRO)]),
+                        Paragraph('Fecha', S['firma'])]]],
+                     colWidths=[wfd + 4 * mm, wfd + 4 * mm], style=[
+                         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                         ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+    der.append(Spacer(1, 3 * mm))
+    der.append(Paragraph('ENTREGAR AL ESTABLECIMIENTO EDUCACIONAL', S['sub']))
+    der.append(Spacer(1, 1 * mm))
+    der.append(Paragraph('Esta encuesta se realiza en conformidad con lo dispuesto en el Decreto '
+                         'Supremo N° 924/83 de Educación que estipula que todos los establecimientos '
+                         'educacionales del país deberá ofrecer clases de religión, con carácter '
+                         'optativo para los estudiantes y sus familias.', S['chico']))
+    der.append(Spacer(1, 1 * mm))
+    der.append(Paragraph('Esta encuesta debe mantenerse archivada en el establecimiento.', S['chico']))
+
+    # ── Página: dos columnas con línea de corte al medio
+    pagina_t = Table([[izq, '', der]], colWidths=[COL, GAP, COL])
+    pagina_t.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+
+    def fondo(c, _doc):
+        c.saveState()
+        x = pagina[0] / 2
+        c.setStrokeColor(colors.HexColor('#9CA3AF'))
+        c.setLineWidth(0.6)
+        c.setDash(3, 3)
+        c.line(x, M, x, pagina[1] - M)
+        c.setFont('Helvetica', 7)
+        c.setFillColor(GRIS_LBL)
+        c.drawCentredString(x, M - 5 * mm, '- - cortar aquí - -')
+        c.restoreState()
 
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
-                            topMargin=MARGEN, bottomMargin=MARGEN + 4 * mm,
+    doc = SimpleDocTemplate(buf, pagesize=pagina, leftMargin=M, rightMargin=M,
+                            topMargin=M, bottomMargin=M,
                             title=f'Comprobante de Matrícula {year} — {nombre}',
-                            author=school.name if school else '')
-    doc.build(story, canvasmaker=_make_canvas(E, school.name if school else '',
-                                              hoy.strftime('%d-%m-%Y')))
+                            author=colegio)
+    doc.build([pagina_t], onFirstPage=fondo)
     return buf.getvalue()
