@@ -478,3 +478,17 @@ def test_reabrir_desbloquea(client, headers, app, ids, recursos_next):
     with app.app_context():
         ay = AcademicYear.query.filter_by(school_id=ids['school'], year=NEXT).first()
         assert ay.reopened_by is not None and ay.closed_by is not None
+
+
+def test_pick_course_usa_letra_del_nombre_si_columna_vacia():
+    from routes.anios import pick_course
+
+    class C:
+        def __init__(self, name, letter, id):
+            self.name, self.letter, self.id = name, letter, id
+
+    a = C('5° Básico A', None, 1)
+    b = C('5° Básico B', '', 2)
+    # 4° B (letra solo en el nombre) debe ir a 5° B, no a 5° A
+    assert pick_course([a, b], 'B') is b
+    assert pick_course([a, b], 'A') is a

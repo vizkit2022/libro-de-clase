@@ -63,20 +63,30 @@ def course_rank(course):
     return r
 
 
+def letra_de(course):
+    """Letra del curso: la columna 'letter'; si está vacía, la última letra del nombre
+    («4° Básico B» → B). Así un curso sin letra cargada no cae siempre en la 'A'."""
+    letra = (course.letter or '').strip().upper()
+    if letra:
+        return letra
+    m = re.search(r'\s([A-Za-z])$', (course.name or '').strip())
+    return m.group(1).upper() if m else ''
+
+
 def pick_course(candidates, letter):
     """Curso de destino: misma letra; si no, el único; si hay varios, la 'A'."""
     if not candidates:
         return None
     letter = (letter or '').strip().upper()
     for c in candidates:
-        if letter and (c.letter or '').strip().upper() == letter:
+        if letter and letra_de(c) == letter:
             return c
     if len(candidates) == 1:
         return candidates[0]
     for c in candidates:
-        if (c.letter or '').strip().upper() == 'A':
+        if letra_de(c) == 'A':
             return c
-    return sorted(candidates, key=lambda c: ((c.letter or ''), c.id))[0]
+    return sorted(candidates, key=lambda c: (letra_de(c), c.id))[0]
 
 
 # ── Filas de años (creación perezosa) ───────────────────────────────────
@@ -295,7 +305,7 @@ def crear_anio():
             elif r is None:
                 destino_de[c.id] = (None, False)
             else:
-                destino_de[c.id] = (pick_course(por_rango.get(r + 1, []), c.letter), False)
+                destino_de[c.id] = (pick_course(por_rango.get(r + 1, []), letra_de(c)), False)
             dest, egresa = destino_de[c.id]
             res['mapa'].append({'desde': c.name, 'hacia': dest.name if dest else None,
                                 'egresa': egresa})
