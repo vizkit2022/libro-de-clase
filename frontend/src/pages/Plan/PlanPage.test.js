@@ -83,3 +83,17 @@ test('sin acuerdo aceptado no aparece el botón de suscripción', async () => {
   expect(await screen.findByText('Acuerdo de servicio')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Suscribirme con Mercado Pago/ })).not.toBeInTheDocument();
 });
+
+test('el admin puede imprimir el acuerdo antes de aceptarlo', async () => {
+  const escrito = [];
+  const ventana = { document: { open: jest.fn(), write: (h) => escrito.push(h), close: jest.fn() }, print: jest.fn() };
+  window.open = jest.fn(() => ventana);
+  axios.get.mockImplementation((url) => Promise.resolve({
+    data: url === '/api/payments/plan' ? PLAN : CONTRATO_PENDIENTE }));
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Imprimir acuerdo' }));
+  expect(window.open).toHaveBeenCalled();
+  expect(escrito.join('')).toContain('ACUERDO DE SUSCRIPCIÓN');
+  expect(escrito.join('')).toContain('Por el colegio');
+  expect(escrito.join('')).toContain('Por el proveedor (Recreo Edu)');
+});

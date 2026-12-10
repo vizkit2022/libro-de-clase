@@ -200,6 +200,47 @@ def ver_plan_colegio(school_id):
     return jsonify(plan_payload(School.query.get_or_404(school_id), True)), 200
 
 
+@payments_bp.route('/schools/<int:school_id>/contrato', methods=['GET'])
+@require_super_admin
+def ver_contrato_colegio(school_id):
+    """Superadmin: el acuerdo del colegio, su aceptación y la contrafirma."""
+    from servicios import contrato as ct
+    school = School.query.get_or_404(school_id)
+    plan = ct.plan_acordado(school)
+    ultima = ct.ultima_aceptacion(school)
+    return jsonify({'plan': plan, 'texto': ct.texto_contrato(school, plan),
+                    'aceptacion': ultima.to_dict() if ultima else None}), 200
+
+
+@payments_bp.route('/schools/<int:school_id>/contrato/contrafirmar', methods=['POST'])
+@require_super_admin
+def contrafirmar_contrato(school_id):
+    """Body: {nombre, cargo}. El proveedor firma la última aceptación del colegio."""
+    from datetime import datetime as _dt
+    from flask_jwt_extended import get_jwt_identity
+    from servicios import contrato as ct
+    school = School.query.get_or_404(school_id)
+    data = request.get_json(silent=True) or {}
+    nombre = ' '.join(str(data.get('nombre') or '').split())
+    cargo = ' '.join(str(data.get('cargo') or '').split())
+    if not (3 <= len(nombre) <= 150):
+        return jsonify({'error': 'Escribe el nombre de quien firma por el proveedor'}), 400
+    if not (2 <= len(cargo) <= 120):
+        return jsonify({'error': 'Escribe el cargo de quien firma'}), 400
+    a = ct.ultima_aceptacion(school)
+    if a is None:
+        return jsonify({'error': 'El colegio aún no ha aceptado el acuerdo'}), 409
+    if a.contrafirma_at:
+        return jsonify({'error': 'Este acuerdo ya está contrafirmado'}), 409
+    try:
+        uid = int(get_jwt_identity() or 0) or None
+    except (TypeError, ValueError):
+        uid = None
+    ct.contrafirmar(a, nombre, cargo, uid, _dt.utcnow())
+    db.session.commit()
+    return jsonify({'aceptacion': a.to_dict()}), 200
+
+
 @payments_bp.route('/schools/<int:school_id>/plan', methods=['PUT'])
 @require_super_admin
 def definir_plan(school_id):

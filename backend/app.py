@@ -470,6 +470,17 @@ def run_migrations():
                 conn.rollback()
                 print(f"⚠️  grades.value nullable: {e}")
 
+        # 12. Contrafirma del proveedor en la aceptación del acuerdo de servicio
+        for ddl in ("ALTER TABLE aceptaciones_contrato ADD COLUMN contrafirma_nombre VARCHAR(150)",
+                    "ALTER TABLE aceptaciones_contrato ADD COLUMN contrafirma_cargo VARCHAR(120)",
+                    "ALTER TABLE aceptaciones_contrato ADD COLUMN contrafirma_at TIMESTAMP",
+                    "ALTER TABLE aceptaciones_contrato ADD COLUMN contrafirma_por INTEGER"):
+            try:
+                conn.execute(text(ddl))
+                conn.commit()
+            except Exception:
+                conn.rollback()   # ya existe, o la tabla aún no existe
+
         # La tabla convivencia_bitacora se crea automáticamente por db.create_all()
         # academic_years y student_history también (db.create_all()).
         # audit_logs (auditoría) también: db.create_all() crea la tabla y sus índices.

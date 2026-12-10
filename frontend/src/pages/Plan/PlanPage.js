@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { msgError } from '../../components/UI/Modal';
+import { imprimirAcuerdo } from './imprimirAcuerdo';
 import '../../components/UI/ui.css';
 import './PlanPage.css';
 
@@ -194,7 +195,13 @@ export default function PlanPage() {
 
           {pideAcuerdo && (
             <div className="pl-acuerdo">
-              <h3 className="pl-sub-tit">Acuerdo de servicio</h3>
+              <div className="pl-acuerdo-cab">
+                <h3 className="pl-sub-tit">Acuerdo de servicio</h3>
+                <button type="button" className="ui-btn ui-btn-sm"
+                  onClick={() => { if (!imprimirAcuerdo(contrato, datos.colegio?.nombre)) setError('Permite las ventanas emergentes para imprimir el acuerdo.'); }}>
+                  Imprimir acuerdo
+                </button>
+              </div>
               <p className="pl-nota">
                 Antes de suscribirte, revisa y acepta el acuerdo para el plan <b>{contrato.plan.nombre || 'del colegio'}</b>,
                 con la forma de pago: {contrato.plan.forma_pago}.
@@ -218,9 +225,15 @@ export default function PlanPage() {
             </div>
           )}
           {suscribible && (
-            <p className="pl-acuerdo-ok">
-              Acuerdo aceptado por {contrato.aceptacion.aceptado_por_nombre} el {fecha(contrato.aceptacion.created_at)}.
-            </p>
+            <div className="pl-acuerdo-cab">
+              <p className="pl-acuerdo-ok">
+                Acuerdo aceptado por {contrato.aceptacion.aceptado_por_nombre} el {fecha(contrato.aceptacion.created_at)}.
+              </p>
+              <button type="button" className="ui-btn ui-btn-sm"
+                onClick={() => { if (!imprimirAcuerdo(contrato, datos.colegio?.nombre)) setError('Permite las ventanas emergentes para imprimir el acuerdo.'); }}>
+                Imprimir acuerdo
+              </button>
+            </div>
           )}
           {suscribible && (
             <div className="pl-acciones">

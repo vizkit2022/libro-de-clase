@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { imprimirAcuerdo } from '../Plan/imprimirAcuerdo';
 import { msgError } from '../../components/UI/Modal';
 import '../../components/UI/ui.css';
 import '../Plan/PlanPage.css';
@@ -74,6 +75,7 @@ export default function PlanColegio({ schoolId, onCambio }) {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const sub = datos.suscripcion;
+  const acuerdo = <AcuerdoColegio schoolId={schoolId} colegio={datos.colegio?.nombre} />;
 
   return (
     <div className="pl-caja">
@@ -147,6 +149,81 @@ export default function PlanColegio({ schoolId, onCambio }) {
         </div>
       )}
       {datos.pagos.length > 0 && <TablaPagos pagos={datos.pagos} />}
+      {acuerdo}
+    </div>
+  );
+}
+
+// Acuerdo de servicio del colegio: estado, copia para imprimir y contrafirma del proveedor
+function AcuerdoColegio({ schoolId, colegio }) {
+  const [contrato, setContrato] = useState(null);
+  const [nombre, setNombre] = useState('');
+  const [cargo, setCargo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  const cargar = useCallback(() => {
+    axios.get(`/api/payments/schools/${schoolId}/contrato`)
+      .then(r => setContrato(r.data))
+      .catch(e => setMsg({ tipo: 'peligro', txt: msgError(e, 'No se pudo cargar el acuerdo') }));
+  }, [schoolId]);
+
+  useEffect(() => { cargar(); }, [cargar]);
+
+  const contrafirmar = async () => {
+    setGuardando(true);
+    setMsg(null);
+    try {
+      await axios.post(`/api/payments/schools/${schoolId}/contrato/contrafirmar`,
+        { nombre, cargo });
+      setNombre(''); setCargo('');
+      setMsg({ tipo: 'info', txt: 'Acuerdo contrafirmado.' });
+      cargar();
+    } catch (e) {
+      setMsg({ tipo: 'peligro', txt: msgError(e, 'No se pudo contrafirmar el acuerdo') });
+    }
+    setGuardando(false);
+  };
+
+  if (!contrato) return null;
+  const a = contrato.aceptacion;
+  const contrafirmado = !!a?.contrafirma_at;
+
+  return (
+    <div className="pl-sub">
+      <div className="pl-acuerdo-cab">
+        <div>
+          <b>Acuerdo de servicio:</b>{' '}
+          {!a && 'el colegio aún no lo acepta'}
+          {a && `aceptado por ${a.aceptado_por_nombre} el ${fecha(a.created_at)}`}
+          {a && (contrafirmado
+            ? ` · contrafirmado por ${a.contrafirma_nombre}, ${a.contrafirma_cargo}`
+            : ' · falta la firma del proveedor')}
+        </div>
+        <button type="button" className="ui-btn ui-btn-sm"
+          onClick={() => { if (!imprimirAcuerdo(contrato, colegio)) setMsg({ tipo: 'peligro', txt: 'Permite las ventanas emergentes para imprimir.' }); }}>
+          Imprimir acuerdo
+        </button>
+      </div>
+      {msg && <div className={`ui-aviso ui-aviso-${msg.tipo}`}>{msg.txt}</div>}
+      {a && !contrafirmado && (
+        <div className="pl-form" style={{ marginTop: 10 }}>
+          <div className="ui-campo">
+            <label htmlFor="cf-nombre">Nombre de quien firma por el proveedor</label>
+            <input id="cf-nombre" value={nombre} maxLength={150} onChange={e => setNombre(e.target.value)} />
+          </div>
+          <div className="ui-campo">
+            <label htmlFor="cf-cargo">Cargo</label>
+            <input id="cf-cargo" value={cargo} maxLength={120} onChange={e => setCargo(e.target.value)} />
+          </div>
+          <div className="pl-acciones">
+            <button type="button" className="ui-btn ui-btn-pri" onClick={contrafirmar}
+              disabled={guardando || nombre.trim().length < 3 || cargo.trim().length < 2}>
+              {guardando ? 'Firmando…' : 'Contrafirmar acuerdo'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

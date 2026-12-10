@@ -93,6 +93,20 @@ def aceptacion_vigente(school):
     return ultima
 
 
+def ultima_aceptacion(school):
+    """La última aceptación del colegio, sea o no de la versión y plan vigentes."""
+    return AceptacionContrato.query.filter_by(school_id=school.id)\
+        .order_by(AceptacionContrato.id.desc()).first()
+
+
+def contrafirmar(a, nombre, cargo, user_id, fecha):
+    a.contrafirma_nombre = nombre
+    a.contrafirma_cargo = cargo
+    a.contrafirma_at = fecha
+    a.contrafirma_por = user_id
+    return a
+
+
 def registrar_aceptacion(school, nombre, email, user_id, ip, fecha):
     plan = plan_acordado(school)
     texto = texto_contrato(school, plan)

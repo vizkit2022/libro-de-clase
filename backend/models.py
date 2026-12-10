@@ -1634,6 +1634,11 @@ class AceptacionContrato(db.Model):
     texto = db.Column(db.Text, nullable=False)
     huella = db.Column(db.String(64), nullable=False)   # sha256 del texto + datos de la firma
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # Contrafirma del proveedor (superadmin de la plataforma)
+    contrafirma_nombre = db.Column(db.String(150))
+    contrafirma_cargo = db.Column(db.String(120))
+    contrafirma_at = db.Column(db.DateTime)
+    contrafirma_por = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
 
     def to_dict(self):
         return {
@@ -1643,6 +1648,9 @@ class AceptacionContrato(db.Model):
             'aceptado_por_nombre': self.aceptado_por_nombre,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'huella': self.huella,
+            'contrafirma_nombre': self.contrafirma_nombre,
+            'contrafirma_cargo': self.contrafirma_cargo,
+            'contrafirma_at': self.contrafirma_at.isoformat() if self.contrafirma_at else None,
         }
 
 

@@ -184,3 +184,19 @@ def test_verificar_al_volver_del_checkout(client, headers, falso_mp):
                     json={'preapproval_id': 'pre1'})
     assert r.status_code == 200
     assert r.get_json()['suscripcion']['mp_subscription_id'] == 'pre1'
+
+
+def test_contrafirma_del_proveedor(client, sa, headers, ids, falso_mp):
+    _definir(client, sa, ids)
+    assert client.post('/api/payments/plan/contrato/aceptar', headers=headers['admin'],
+                       json={'nombre': 'Ana Admin', 'acepto': True}).status_code == 201
+    url = f"/api/payments/schools/{ids['school']}/contrato/contrafirmar"
+    assert client.post(url, headers=headers['admin'],
+                       json={'nombre': 'Franz Proveedor', 'cargo': 'Representante'}).status_code in (401, 403)
+    r = client.post(url, headers=sa, json={'nombre': 'Franz Proveedor', 'cargo': 'Representante legal'})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.get_json()['aceptacion']['contrafirma_nombre'] == 'Franz Proveedor'
+    assert client.post(url, headers=sa, json={'nombre': 'Otra Persona', 'cargo': 'Gerente'}).status_code == 409
+    d = client.get(f"/api/payments/schools/{ids['school']}/contrato", headers=sa).get_json()
+    assert d['aceptacion']['contrafirma_cargo'] == 'Representante legal'
+    assert d['aceptacion']['contrafirma_at']
