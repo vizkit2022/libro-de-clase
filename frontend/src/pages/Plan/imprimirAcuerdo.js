@@ -14,6 +14,12 @@ export function formatearTexto(texto) {
   const [titulo, version, ...cuerpo] = parrafos;
   const html = cuerpo.map(p => {
     const e = escaparHtml(p);
+    // Título de cláusula: «2. Objeto» va solo en su párrafo
+    if (/^\d+\.\s+[^.:]{2,60}$/.test(e)) return `<h2>${e}</h2>`;
+    // Partes: «Proveedor:» y «Colegio:»
+    const parte = e.match(/^(Proveedor|Colegio):\s*([\s\S]*)$/);
+    if (parte) return `<p><strong>${parte[1]}:</strong> ${parte[2]}</p>`;
+    // Cláusula numerada en un solo párrafo («1. Objeto. El…») o rótulo («Partes. …»)
     const numerada = e.match(/^(\d+\.\s+[^.]+\.)\s+([\s\S]*)$/);
     if (numerada) return `<p><strong>${numerada[1]}</strong> ${numerada[2]}</p>`;
     const rotulo = e.match(/^([^.:]{2,40}\.)\s+([\s\S]*)$/);
@@ -55,6 +61,7 @@ export function construirHtmlAcuerdo(contrato, colegio) {
   .meta { display: flex; justify-content: space-between; font-size: 10pt; color: #4a4038; margin-bottom: 18px; }
   .cuerpo p { text-align: justify; margin: 0 0 8px; }
   .cuerpo p strong { font-weight: 700; }
+  .cuerpo h2 { font-size: 11.5pt; font-weight: 700; margin: 12px 0 3px; page-break-after: avoid; }
   .firmas { display: flex; gap: 40px; margin-top: 30px; break-inside: avoid; page-break-inside: avoid; }
   .firma { flex: 1; text-align: center; font-size: 10.5pt; }
   .firma .espacio { min-height: 56px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }

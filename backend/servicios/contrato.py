@@ -7,7 +7,7 @@ import hashlib
 
 from models import AceptacionContrato, db
 
-VERSION = '1.1'
+VERSION = '1.2'
 FORMAS_DE_PAGO = {'mensual': 'Suscripción mensual con Mercado Pago',
                   'anual': 'Suscripción anual con Mercado Pago'}
 
@@ -36,48 +36,70 @@ def _firma_guardada(a):
     return (a.plan_nombre or '', a.plan_frecuencia or 'mensual', a.plan_uf or a.plan_monto)
 
 
-def texto_contrato(school, plan=None):
-    """El texto del acuerdo con el plan y la forma de pago de este colegio.
+SOPORTE = 'hola@recreoedu.cl'
 
-    Un párrafo por cláusula, separados por una línea en blanco: la copia impresa
-    los da formato a partir de esa estructura."""
+
+def texto_contrato(school, plan=None):
+    """El texto del acuerdo con el plan, la forma de pago y los datos de las partes.
+
+    Un párrafo por línea, separados por una línea en blanco. Los títulos de cláusula
+    («2. Objeto») van solos en su párrafo: la copia impresa los da formato."""
     plan = plan or plan_acordado(school)
     periodo = 'al año' if plan['frecuencia'] == 'anual' else 'al mes'
     precio = (f"{_clp(plan['monto'])} + IVA {periodo}" if plan['monto'] else 'por definir')
     if plan['uf']:
         precio += f" (tramo de {plan['uf']:g} UF {periodo}, en pesos según la UF del día)"
-    datos_colegio = f"Colegio: {school.name}"
-    if school.rbd:
-        datos_colegio += f", RBD {school.rbd}"
+
+    colegio = school.name
     if school.rut:
-        datos_colegio += f", RUT {school.rut}"
-    datos_colegio += ", representado por quien acepta en línea con facultad para obligarlo."
+        colegio += f", RUT {school.rut}"
+    if school.rbd:
+        colegio += f", RBD {school.rbd}"
+    if school.address:
+        colegio += f", con domicilio en {school.address}"
+    if school.rector:
+        colegio += f", representado por {school.rector}, Director/a"
+    else:
+        colegio += ", representado por quien acepta en línea con facultad para obligarlo"
+
+    cláusulas = [
+        ("2. Objeto",
+         "El proveedor da al colegio acceso a la plataforma Recreo Edu durante la vigencia de "
+         "este acuerdo. Incluye libro de clases, matrícula, notas, asistencia, convivencia, "
+         f"cobros y comunicación con apoderados, con soporte por {SOPORTE}."),
+        ("3. Plan y precio",
+         f"Plan: {plan['nombre'] or 'por definir'}. Precio: {precio}. Forma de pago: "
+         f"{plan['forma_pago']}, con cobro automático en la tarjeta o cuenta que el colegio "
+         "registre en Mercado Pago."),
+        ("4. Atrasos",
+         "Si un cobro no se paga, el proveedor avisa por escrito y puede suspender el acceso "
+         "hasta regularizar."),
+        ("5. Vigencia y término",
+         "El acuerdo rige desde la suscripción y se renueva por el mismo período salvo aviso "
+         "escrito de cualquiera de las partes con 30 días de anticipación. Las cuotas ya "
+         "pagadas no se devuelven."),
+        ("6. Datos",
+         "El colegio es responsable de los datos de sus estudiantes y apoderados y declara "
+         "contar con las autorizaciones necesarias. El proveedor los usa solo para prestar el "
+         "servicio, con medidas de seguridad razonables, y los devuelve o elimina al término."),
+        ("7. Usuarios",
+         "Cada usuario usa credenciales personales. El colegio responde por el uso de sus "
+         "cuentas."),
+        ("8. Aceptación en línea",
+         "Quien acepta confirma con su nombre y cargo que tiene facultad para obligar al "
+         "colegio. Quedan registrados la fecha, la hora y el texto aceptado."),
+    ]
     parrafos = [
         "ACUERDO DE SUSCRIPCIÓN Y TÉRMINOS DEL SERVICIO",
         f"Versión {VERSION}",
-        "Partes. Proveedor: Kolevia.cl, en adelante «Recreo Edu», plataforma para colegios, "
-        "representada por Lunalabs SpA, RUT 76.568.200-2, con domicilio en Coyam Poniente 146. "
-        + datos_colegio,
-        "1. Objeto. El proveedor da al colegio acceso a la plataforma Recreo Edu durante la "
-        "vigencia de este acuerdo: libro de clases, matrícula, notas, asistencia, convivencia, "
-        "cobros y comunicación con apoderados.",
-        f"2. Plan y precio. Plan: {plan['nombre'] or 'por definir'}. Precio: {precio}. "
-        f"Forma de pago: {plan['forma_pago']}, con cobro automático en la tarjeta o cuenta que "
-        "el colegio registre en Mercado Pago.",
-        "3. Atrasos. Si un cobro no se paga, el proveedor avisa por escrito y puede suspender "
-        "el acceso hasta regularizar.",
-        "4. Vigencia y término. El acuerdo rige desde la suscripción y se renueva por el mismo "
-        "período salvo aviso escrito de cualquiera de las partes con 30 días de anticipación. "
-        "Las cuotas ya pagadas no se devuelven.",
-        "5. Datos. El colegio es responsable de los datos de sus estudiantes y apoderados y "
-        "declara contar con las autorizaciones necesarias. El proveedor los usa solo para "
-        "prestar el servicio, con medidas de seguridad razonables, y los devuelve o elimina al "
-        "término.",
-        "6. Usuarios. Cada usuario usa credenciales personales. El colegio responde por el uso "
-        "de sus cuentas.",
-        "Aceptación en línea. Quien acepta confirma con su nombre y cargo que tiene facultad "
-        "para obligar al colegio. Quedan registrados la fecha, la hora y el texto aceptado.",
+        "1. Partes",
+        "Proveedor: Kolevia.cl, en adelante «Recreo Edu», de Lunalabs SpA, RUT 76.568.200-2, "
+        "con domicilio en Coyam Poniente 146, representado por Víctor Espinoza, "
+        "RUT 15.378.552-K, Representante legal.",
+        f"Colegio: {colegio}.",
     ]
+    for titulo, cuerpo in cláusulas:
+        parrafos += [titulo, cuerpo]
     return "\n\n".join(parrafos) + "\n"
 
 

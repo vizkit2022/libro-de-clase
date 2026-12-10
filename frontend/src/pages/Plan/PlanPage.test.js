@@ -100,7 +100,7 @@ test('el admin puede imprimir el acuerdo antes de aceptarlo', async () => {
 
 test('la copia impresa pone en negrita las cláusulas y su rótulo', () => {
   const { formatearTexto } = require('./imprimirAcuerdo');
-  const f = formatearTexto('ACUERDO\n\nVersión 1.1\n\n1. Objeto. El proveedor da acceso.\n\nPartes. Proveedor: Kolevia.cl.');
+  const f = formatearTexto('ACUERDO\n\nVersión 1.2\n\n1. Objeto. El proveedor da acceso.\n\nPartes. Proveedor: Kolevia.cl.');
   expect(f.html).toContain('<strong>1. Objeto.</strong> El proveedor da acceso.');
   expect(f.html).toContain('<strong>Partes.</strong> Proveedor: Kolevia.cl.');
 });
