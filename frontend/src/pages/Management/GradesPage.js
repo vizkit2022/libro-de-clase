@@ -346,7 +346,10 @@ export default function GradesPage() {
   const ultimaUsada = useMemo(() => {
     let m = 0;
     alumnos.forEach(a => {
-      for (let c = 1; c <= columnas; c++) if (typeof valores[a.id]?.[c] === 'number') m = Math.max(m, c);
+      for (let c = 1; c <= columnas; c++) {
+        const v = valores[a.id]?.[c];
+        if (v !== null && v !== undefined && !Number.isNaN(v)) m = Math.max(m, c);
+      }
     });
     return m;
   }, [alumnos, valores, columnas]);
@@ -490,7 +493,7 @@ export default function GradesPage() {
                           const t = tendencia(valores[a.id] || {}, col);
                           const g = guardado[k];
                           return (
-                            <td key={col} className={`nt-celda ${Number.isNaN(v) ? 'invalida' : ''} ${typeof v === 'number' && v < 4 ? 'roja' : ''}`}>
+                            <td key={col} className={`nt-celda ${Number.isNaN(v) ? 'invalida' : ''} ${typeof v === 'number' && v < 4 ? 'roja' : ''} ${typeof v === 'string' ? 'concepto' : ''}`}>
                               <input
                                 ref={el => { celdas.current[`${fila}:${col}`] = el; }}
                                 value={texto[k] ?? ''}
@@ -536,7 +539,7 @@ export default function GradesPage() {
               </table>
             </div>
             <p className="nt-ayuda">
-              Escribe <b>55</b> para 5,5 · <b>Enter</b> o flechas para moverte · <b>Esc</b> deshace la celda · puedes pegar un bloque copiado de Excel.
+              Escribe <b>55</b> para 5,5 · también conceptos <b>MB B S I</b> y formativas <b>OL OD ONL NO</b> (no promedian) · <b>Enter</b> o flechas para moverte · <b>Esc</b> deshace la celda · puedes pegar un bloque copiado de Excel.
               Se guarda solo.
             </p>
           </div>
@@ -591,7 +594,7 @@ export default function GradesPage() {
 }
 
 function EstadoGuardado({ estado, hayInvalidas, onReintentar }) {
-  if (hayInvalidas) return <span className="nt-estado error">Hay notas que no van de 1,0 a 7,0 (en rojo): no se guardan</span>;
+  if (hayInvalidas) return <span className="nt-estado error">Hay celdas que no son nota de 1,0 a 7,0 ni concepto (MB, B, S, I, OL, OD, ONL, NO), en rojo: no se guardan</span>;
   if (estado === 'guardando') return <span className="nt-estado">Guardando…</span>;
   if (estado === 'pendiente') return <span className="nt-estado">Cambios por guardar…</span>;
   if (estado === 'error') return (

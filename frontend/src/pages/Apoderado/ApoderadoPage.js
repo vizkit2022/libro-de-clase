@@ -39,7 +39,7 @@ export default function ApoderadoPage() {
     life.grades.forEach(g => {
       const key = g.subject_name || 'Sin asignatura';
       if (!bySubject[key]) bySubject[key] = [];
-      bySubject[key].push(g.value);
+      if (typeof g.value === 'number') bySubject[key].push(g.value);   // los conceptos no promedian
     });
     return Object.entries(bySubject).map(([name, vals]) => ({
       name,

@@ -3,6 +3,7 @@ from flask_jwt_extended import jwt_required, get_jwt
 from models import db, Grade, CourseSubject, Enrollment, User, Period
 from sqlalchemy import func
 from datetime import datetime, date
+import re
 from routes.access import (current_claims, allowed_student_ids, can_view_student, only_published, forbidden,
                            ensure_course_subject_open, ensure_course_open,
                            ensure_del_colegio, ensure_course_subject_del_colegio)
@@ -169,7 +170,7 @@ def student_grade_summary(student_id):
         by_subject[subj_id]['grades'].append(g.to_dict())
 
     for subj_id, data in by_subject.items():
-        values = [g['value'] for g in data['grades']]
+        values = [g['value'] for g in data['grades'] if g['value'] is not None]
         data['average'] = round(sum(values) / len(values), 1) if values else 0
         data['count'] = len(values)
 
@@ -333,11 +334,20 @@ def resumen_notas():
 MAX_COLUMNAS = 30
 
 
-def leer_nota(valor):
-    """Interpreta lo que escribe el profesor: «55» → 5.5, «6,5» → 6.5, «7» → 7.0.
+# Conceptuales y formativas: se registran tal cual y no entran en promedios.
+CONCEPTOS = {
+    'MB': 'Muy Bueno', 'B': 'Bueno', 'S': 'Suficiente', 'I': 'Insuficiente',
+    'OL': 'Objetivo Logrado', 'OD': 'Objetivo en Desarrollo',
+    'ONL': 'Objetivo no Logrado', 'NO': 'No Observado',
+}
 
-    Devuelve None si la celda va vacía y lanza ValueError si no es una nota
-    entre 1,0 y 7,0."""
+
+def leer_nota(valor):
+    """Interpreta lo que escribe el profesor: «55» → 5.5, «6,5» → 6.5, «7» → 7.0,
+    «mb» → 'MB'.
+
+    Devuelve None si la celda va vacía, un float si es nota, el código si es un
+    concepto, y lanza ValueError si no es ni nota de 1,0 a 7,0 ni concepto."""
     if valor is None:
         return None
     if isinstance(valor, (int, float)):
@@ -346,6 +356,8 @@ def leer_nota(valor):
         t = str(valor).strip().replace(',', '.')
         if t == '':
             return None
+        if t.upper() in CONCEPTOS:
+            return t.upper()
         if t.isdigit() and len(t) == 2:      # «55» = 5,5 (así se escribe rápido)
             t = t[0] + '.' + t[1]
         n = float(t)
@@ -375,16 +387,31 @@ def _contexto_grilla(claims, course_subject_id, period_id):
     return cs, int(period_id)
 
 
+def _columna_de_descripcion(desc):
+    m = re.match(r'Nota (\d+)\b', desc or '')
+    k = int(m.group(1)) if m else None
+    return k if k and 1 <= k <= MAX_COLUMNAS else None
+
+
 def _grilla(cs, period_id):
     notas = Grade.query.filter_by(course_subject_id=cs.id, period_id=period_id)\
         .order_by(Grade.id).all()
-    # Las notas sin columna (anteriores a la grilla) toman la primera libre
+    cambio = False
+    # Las importadas traen «Nota k» en la descripción: esa es su columna,
+    # aunque al alumno le falten notas anteriores.
+    usadas_desc = {}
+    for g in notas:
+        k = _columna_de_descripcion(g.description) if not g.columna else None
+        if k and k not in usadas_desc.setdefault(g.student_id, set()):
+            g.columna = k
+            usadas_desc[g.student_id].add(k)
+            cambio = True
+    # Las demás sin columna (anteriores a la grilla) toman la primera libre
     # de su alumno, en el orden en que se ingresaron.
     ocupadas = {}
     for g in notas:
         if g.columna:
             ocupadas.setdefault(g.student_id, set()).add(g.columna)
-    cambio = False
     for g in notas:
         if not g.columna:
             usadas = ocupadas.setdefault(g.student_id, set())
@@ -400,7 +427,7 @@ def _grilla(cs, period_id):
     por_alumno = {}
     for g in notas:
         por_alumno.setdefault(g.student_id, {})[str(g.columna)] = {
-            'id': g.id, 'valor': g.value, 'publicada': bool(g.is_published)}
+            'id': g.id, 'valor': g.concepto or g.value, 'publicada': bool(g.is_published)}
     columnas = max([g.columna for g in notas] or [0])
     curso = cs.course
     return {
@@ -461,7 +488,8 @@ def guardar_grilla():
         try:
             valor = leer_nota(c.get('valor'))
         except ValueError:
-            errores.append({'celda': c, 'error': 'La nota debe ir de 1,0 a 7,0'})
+            errores.append({'celda': c, 'error': 'La nota debe ir de 1,0 a 7,0 o ser un concepto '
+                                                 '(MB, B, S, I, OL, OD, ONL, NO)'})
             continue
         celdas.append((st, col, valor))
     if errores:
@@ -477,13 +505,16 @@ def guardar_grilla():
             if g is not None:
                 db.session.delete(g)
                 existentes.pop((st, col))
-        elif g is None:
-            g = Grade(student_id=st, course_subject_id=cs.id, period_id=period_id,
-                      value=valor, columna=col, grade_type='nota', created_by=autor)
-            db.session.add(g)
-            existentes[(st, col)] = g
-        elif g.value != valor:
-            g.value = valor
+        else:
+            nota, concepto = (None, valor) if isinstance(valor, str) else (valor, None)
+            if g is None:
+                g = Grade(student_id=st, course_subject_id=cs.id, period_id=period_id,
+                          value=nota, concepto=concepto, columna=col, grade_type='nota',
+                          created_by=autor)
+                db.session.add(g)
+                existentes[(st, col)] = g
+            elif (g.value, g.concepto) != (nota, concepto):
+                g.value, g.concepto = nota, concepto
     db.session.commit()
     return jsonify(_grilla(cs, period_id)), 200
 

@@ -470,7 +470,11 @@ class Grade(db.Model):
     student_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     course_subject_id = db.Column(db.Integer, db.ForeignKey('course_subjects.id'), nullable=False)
     period_id = db.Column(db.Integer, db.ForeignKey('periods.id'), nullable=False)
-    value = db.Column(db.Float, nullable=False)
+    # Nota de 1,0 a 7,0. Va vacía cuando la evaluación es un concepto.
+    value = db.Column(db.Float)
+    # Concepto en vez de nota: MB, B, S, I (conceptuales) u OL, OD, ONL, NO
+    # (formativas). No entra en promedios.
+    concepto = db.Column(db.String(4))
     description = db.Column(db.String(200))
     grade_type = db.Column(db.String(50), default='nota')
     # Columna de la grilla (N1, N2…). Las notas antiguas llegan en NULL y se
@@ -491,6 +495,7 @@ class Grade(db.Model):
             'id': self.id, 'student_id': self.student_id,
             'course_subject_id': self.course_subject_id,
             'period_id': self.period_id, 'value': self.value,
+            'concepto': self.concepto,
             'description': self.description, 'grade_type': self.grade_type,
             'columna': self.columna,
             'created_at': self.created_at.isoformat() if self.created_at else None,

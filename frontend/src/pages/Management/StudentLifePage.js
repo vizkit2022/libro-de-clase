@@ -11,7 +11,8 @@ const ANN_COLORS = {
   academica: { bg: '#FFF0C7', color: '#9A3412', icon: '📚' },
 };
 
-const gradeClass = (v) => v >= 6 ? 'nota-alta' : v >= 4 ? 'nota-media' : 'nota-baja';
+const gradeClass = (v) => v === null || v === undefined ? 'nota-concepto'
+  : v >= 6 ? 'nota-alta' : v >= 4 ? 'nota-media' : 'nota-baja';
 const EMPTY_ANN = { annotation_type:'positiva', title:'', description:'', date: new Date().toISOString().split('T')[0], course_id:'' };
 
 const GRADE_TYPES = [
@@ -445,7 +446,8 @@ export default function StudentLifePage() {
               <p>{readOnly ? 'Cuando el profesor publique las notas, aparecerán aquí.' : 'Usa el botón "Calificar" para ingresar la primera nota'}</p>
             </div></div>
           ) : Object.entries(gradesBySubject).map(([subject, gs]) => {
-            const avg = gs.reduce((a,b) => a + b.value, 0) / gs.length;
+            const numeros = gs.filter(g => typeof g.value === 'number');   // los conceptos no promedian
+            const avg = numeros.length ? numeros.reduce((a,b) => a + b.value, 0) / numeros.length : null;
             const pending = gs.filter(g => !g.is_published);
             const published = gs.filter(g => g.is_published);
             return (
@@ -470,15 +472,17 @@ export default function StudentLifePage() {
                         ✓ Publicadas · 🔒 retirar
                       </button>
                     )}
-                    <span style={{ fontSize: 12, color: '#6B5446' }}>Promedio:</span>
-                    <span className={`nota-chip ${gradeClass(avg)}`} style={{ fontWeight: 800 }}>{avg.toFixed(1)}</span>
+                    {avg !== null && <>
+                      <span style={{ fontSize: 12, color: '#6B5446' }}>Promedio:</span>
+                      <span className={`nota-chip ${gradeClass(avg)}`} style={{ fontWeight: 800 }}>{avg.toFixed(1)}</span>
+                    </>}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {gs.map(g => (
                     <div key={g.id} style={{ textAlign: 'center' }} title={!readOnly && !g.is_published ? 'Pendiente de publicar (no visible para apoderados)' : undefined}>
                       <span className={`nota-chip ${gradeClass(g.value)}`}
-                        style={!readOnly && !g.is_published ? { outline: '2px dashed #E8A317', outlineOffset: 1, opacity: 0.8 } : undefined}>{g.value}</span>
+                        style={!readOnly && !g.is_published ? { outline: '2px dashed #E8A317', outlineOffset: 1, opacity: 0.8 } : undefined}>{g.concepto || g.value}</span>
                       <p style={{ fontSize: 10, color: '#9C8A7E', marginTop: 2 }}>
                         {g.period_name?.split(' ')[0]}
                       </p>

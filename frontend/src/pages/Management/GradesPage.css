@@ -77,6 +77,7 @@
 }
 .nt-celda input:focus { border-color: #2B1B14; background: #fff; border-radius: 2px; }
 .nt-celda.roja input { color: #B8321B; }
+.nt-celda.concepto input { color: #5B4B8A; font-weight: 700; letter-spacing: .02em; }
 .nt-celda.invalida input { background: #FDE2D7; color: #9A3412; border-color: #F8C4AE; }
 .nt-tend { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-size: 9px; pointer-events: none; }
 .nt-simbologia .nt-tend { position: static; transform: none; display: inline-block; width: 14px; }

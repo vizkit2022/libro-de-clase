@@ -33,7 +33,8 @@ def course_grades_report(course_id):
                 subj_name = cs.subject.name if cs.subject else '?'
                 if subj_id not in by_subject:
                     by_subject[subj_id] = {'subject': subj_name, 'grades': [], 'average': 0}
-                by_subject[subj_id]['grades'].append(g.value)
+                if g.value is not None:   # los conceptos no promedian
+                    by_subject[subj_id]['grades'].append(g.value)
 
         for subj_id, data in by_subject.items():
             vals = data['grades']

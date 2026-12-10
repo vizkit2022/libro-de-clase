@@ -45,9 +45,11 @@ def _leer_pagina(frags):
     # Encabezados "Sem. 1" / "Sem. 2": definen las columnas de valores
     sem1 = [x for x, _y, t in frags if t == 'Sem. 1']
     sem2 = [x for x, _y, t in frags if t == 'Sem. 2']
-    if not sem1:
+    if not sem1 and not sem2:
         return None
-    x1 = min(sem1)
+    # Informe de un solo semestre: todas las respuestas van a esa columna
+    solo = 1 if not sem2 else 2 if not sem1 else None
+    x1 = min(sem1) if sem1 else min(sem2) - 66
     x2 = min(sem2) if sem2 else x1 + 66
     filas_cab = {round(y) for x, y, t in frags if t in ('Sem. 1', 'Sem. 2')}
 
@@ -99,7 +101,7 @@ def _leer_pagina(frags):
     for x, y, t in frags:
         if t not in PERSONALIDAD_VALORES or x < x1 - 20:
             continue
-        sem = 1 if abs(x - (x1 + 15)) <= abs(x - (x2 + 15)) else 2
+        sem = solo or (1 if abs(x - (x1 + 15)) <= abs(x - (x2 + 15)) else 2)
         dueno = None
         for c in criterios:
             if c['y'] <= y + 2:

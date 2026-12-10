@@ -14,7 +14,8 @@ def test_leer_nota_acepta_lo_que_escribe_el_profesor():
     assert leer_nota(4) == 4.0
     assert leer_nota('') is None
     assert leer_nota(None) is None
-    for malo in ('0', '8', '75', 'abc'):
+    assert leer_nota('mb') == 'MB' and leer_nota(' ONL ') == 'ONL' and leer_nota('No') == 'NO'
+    for malo in ('0', '8', '75', 'abc', 'MBB', 'E'):
         with pytest.raises(ValueError):
             leer_nota(malo)
 
@@ -61,6 +62,46 @@ def test_guarda_celdas_en_su_columna(client, headers, ctx):
     n1 = _fila(r.get_json(), ctx['a1'])['notas']
     assert n1['1']['valor'] == 7.0 and '3' not in n1
     assert _fila(r.get_json(), ctx['a2'])['notas']['2']['valor'] == 4.0
+
+
+def test_guarda_conceptos_y_no_promedian(client, headers, ctx):
+    from models import Grade
+    r = client.put('/api/grades/grilla', json={'course_subject_id': ctx['cs'], 'period_id': ctx['per'], 'celdas': [
+        {'student_id': ctx['a2'], 'columna': 8, 'valor': 'mb'},
+        {'student_id': ctx['a2'], 'columna': 9, 'valor': 'OL'},
+    ]}, headers=headers['profesor'])
+    assert r.status_code == 200, r.get_data(as_text=True)
+    n2 = _fila(r.get_json(), ctx['a2'])['notas']
+    assert n2['8']['valor'] == 'MB' and n2['9']['valor'] == 'OL'
+
+    # Un concepto puede pasar a nota y al revés
+    r = client.put('/api/grades/grilla', json={'course_subject_id': ctx['cs'], 'period_id': ctx['per'], 'celdas': [
+        {'student_id': ctx['a2'], 'columna': 9, 'valor': '6'},
+    ]}, headers=headers['profesor'])
+    assert _fila(r.get_json(), ctx['a2'])['notas']['9']['valor'] == 6.0
+
+    s = client.get(f"/api/grades/summary/student/{ctx['a2']}", headers=headers['profesor']).get_json()
+    asig = next(x for x in s if any(g.get('concepto') == 'MB' for g in x['grades']))
+    numeros = [g['value'] for g in asig['grades'] if g['value'] is not None]
+    assert asig['average'] == round(sum(numeros) / len(numeros), 1)
+    client.put('/api/grades/grilla', json={'course_subject_id': ctx['cs'], 'period_id': ctx['per'], 'celdas': [
+        {'student_id': ctx['a2'], 'columna': 8, 'valor': ''}, {'student_id': ctx['a2'], 'columna': 9, 'valor': ''},
+    ]}, headers=headers['profesor'])
+
+
+def test_importadas_toman_la_columna_de_su_descripcion(client, headers, ctx, app):
+    from models import db, Grade
+    with app.app_context():
+        for k, v in ((1, 5.0), (4, 6.0)):   # le faltan la 2 y la 3
+            db.session.add(Grade(student_id=ctx['a1'], course_subject_id=ctx['cs'], period_id=ctx['per'],
+                                 value=v, description=f'Nota {k} · 16/04', columna=None))
+        Grade.query.filter_by(student_id=ctx['a1'], course_subject_id=ctx['cs'], period_id=ctx['per'])\
+            .filter(Grade.description.is_(None)).delete()
+        db.session.commit()
+    g = client.get(f"/api/grades/grilla?course_subject_id={ctx['cs']}&period_id={ctx['per']}",
+                   headers=headers['profesor']).get_json()
+    n1 = _fila(g, ctx['a1'])['notas']
+    assert n1['1']['valor'] == 5.0 and n1['4']['valor'] == 6.0 and '2' not in n1
 
 
 def test_rechaza_notas_fuera_de_rango_sin_guardar_nada(client, headers, ctx):

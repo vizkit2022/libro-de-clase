@@ -29,3 +29,13 @@ test('tendencia contra la nota anterior que exista', () => {
 test('lee un bloque pegado de Excel', () => {
   expect(leerPegado('5,5\t6\n7\t4\n')).toEqual([['5,5', '6'], ['7', '4']]);
 });
+
+test('acepta conceptos y no los promedia', () => {
+  const { leerNota, promedio, mostrarNota, nivel } = require('./notasGrilla');
+  expect(leerNota('mb')).toBe('MB');
+  expect(leerNota(' onl ')).toBe('ONL');
+  expect(Number.isNaN(leerNota('MBB'))).toBe(true);
+  expect(mostrarNota('OL')).toBe('OL');
+  expect(nivel('MB')).toBe(null);
+  expect(promedio([6, 'MB', 5])).toBe(5.5);
+});

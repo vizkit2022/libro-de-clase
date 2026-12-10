@@ -455,6 +455,21 @@ def run_migrations():
         except Exception:
             conn.rollback()   # ya existía → ignorar
 
+        # 11. Conceptos (MB, B, S, I, OL, OD, ONL, NO): la nota numérica pasa a ser opcional
+        try:
+            conn.execute(text("ALTER TABLE grades ADD COLUMN concepto VARCHAR(4)"))
+            conn.commit()
+            print("✅ Migración: grades.concepto agregada")
+        except Exception:
+            conn.rollback()
+        if not is_sqlite:
+            try:
+                conn.execute(text("ALTER TABLE grades ALTER COLUMN value DROP NOT NULL"))
+                conn.commit()
+            except Exception as e:
+                conn.rollback()
+                print(f"⚠️  grades.value nullable: {e}")
+
         # La tabla convivencia_bitacora se crea automáticamente por db.create_all()
         # academic_years y student_history también (db.create_all()).
         # audit_logs (auditoría) también: db.create_all() crea la tabla y sus índices.
