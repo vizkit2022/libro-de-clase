@@ -473,6 +473,9 @@ class Grade(db.Model):
     value = db.Column(db.Float, nullable=False)
     description = db.Column(db.String(200))
     grade_type = db.Column(db.String(50), default='nota')
+    # Columna de la grilla (N1, N2…). Las notas antiguas llegan en NULL y se
+    # ordenan por id la primera vez que se abre la grilla.
+    columna = db.Column(db.Integer)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id'))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     # Publicación: el apoderado/alumno solo ve notas publicadas por el profesor
@@ -489,6 +492,7 @@ class Grade(db.Model):
             'course_subject_id': self.course_subject_id,
             'period_id': self.period_id, 'value': self.value,
             'description': self.description, 'grade_type': self.grade_type,
+            'columna': self.columna,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'is_published': bool(self.is_published),
             'published_at': self.published_at.isoformat() if self.published_at else None,

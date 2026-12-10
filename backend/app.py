@@ -443,6 +443,14 @@ def run_migrations():
             conn.rollback()
             print(f"⚠️  Índice users.google_sub: {e}")
 
+        # 10. Columna de la grilla de notas (N1, N2…)
+        try:
+            conn.execute(text("ALTER TABLE grades ADD COLUMN columna INTEGER"))
+            conn.commit()
+            print("✅ Migración: grades.columna agregada")
+        except Exception:
+            conn.rollback()   # ya existía → ignorar
+
         # La tabla convivencia_bitacora se crea automáticamente por db.create_all()
         # academic_years y student_history también (db.create_all()).
         # audit_logs (auditoría) también: db.create_all() crea la tabla y sus índices.

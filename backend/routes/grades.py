@@ -324,3 +324,269 @@ def resumen_notas():
             'alumnos': alumnos,
         })
     return jsonify({'year': year, 'cursos': out}), 200
+
+
+# ── Grilla de notas (ingreso tipo planilla) ──────────────────────────────
+# Cada nota vive en una columna fija (N1, N2…) por alumno, asignatura y
+# período. La grilla se guarda celda a celda: lo que no se envía no se toca.
+
+MAX_COLUMNAS = 30
+
+
+def leer_nota(valor):
+    """Interpreta lo que escribe el profesor: «55» → 5.5, «6,5» → 6.5, «7» → 7.0.
+
+    Devuelve None si la celda va vacía y lanza ValueError si no es una nota
+    entre 1,0 y 7,0."""
+    if valor is None:
+        return None
+    if isinstance(valor, (int, float)):
+        n = float(valor)
+    else:
+        t = str(valor).strip().replace(',', '.')
+        if t == '':
+            return None
+        if t.isdigit() and len(t) == 2:      # «55» = 5,5 (así se escribe rápido)
+            t = t[0] + '.' + t[1]
+        n = float(t)
+    n = round(n, 1)
+    if not 1.0 <= n <= 7.0:
+        raise ValueError('fuera de rango')
+    return n
+
+
+def _staff(claims):
+    return claims.get('role') in ('admin', 'directivo', 'profesor')
+
+
+def _alumnos_activos(course):
+    filas = [e for e in course.enrollments if e.is_active and e.student]
+    filas.sort(key=lambda e: ((e.student.last_name or '').lower(),
+                              (e.student.first_name or '').lower()))
+    return [e.student for e in filas]
+
+
+def _contexto_grilla(claims, course_subject_id, period_id):
+    sid = claims.get('school_id')
+    cs = ensure_course_subject_del_colegio(course_subject_id, sid)
+    if cs is None:
+        return None, None
+    ensure_del_colegio(Period, period_id, sid)
+    return cs, int(period_id)
+
+
+def _grilla(cs, period_id):
+    notas = Grade.query.filter_by(course_subject_id=cs.id, period_id=period_id)\
+        .order_by(Grade.id).all()
+    # Las notas sin columna (anteriores a la grilla) toman la primera libre
+    # de su alumno, en el orden en que se ingresaron.
+    ocupadas = {}
+    for g in notas:
+        if g.columna:
+            ocupadas.setdefault(g.student_id, set()).add(g.columna)
+    cambio = False
+    for g in notas:
+        if not g.columna:
+            usadas = ocupadas.setdefault(g.student_id, set())
+            c = 1
+            while c in usadas:
+                c += 1
+            g.columna = c
+            usadas.add(c)
+            cambio = True
+    if cambio:
+        db.session.commit()
+
+    por_alumno = {}
+    for g in notas:
+        por_alumno.setdefault(g.student_id, {})[str(g.columna)] = {
+            'id': g.id, 'valor': g.value, 'publicada': bool(g.is_published)}
+    columnas = max([g.columna for g in notas] or [0])
+    curso = cs.course
+    return {
+        'course_subject_id': cs.id, 'period_id': period_id,
+        'curso': curso.name if curso else None,
+        'asignatura': cs.subject.name if cs.subject else None,
+        'columnas': columnas,
+        'alumnos': [{
+            'id': a.id, 'nombre': a.first_name, 'apellido': a.last_name,
+            'notas': por_alumno.get(a.id, {}),
+        } for a in _alumnos_activos(curso)] if curso else [],
+    }
+
+
+@grades_bp.route('/grilla', methods=['GET'])
+@jwt_required()
+def ver_grilla():
+    claims = get_jwt()
+    if not _staff(claims):
+        return forbidden()
+    cs, period_id = _contexto_grilla(claims, request.args.get('course_subject_id', type=int),
+                                     request.args.get('period_id', type=int))
+    if cs is None or not period_id:
+        return jsonify({'error': 'Indica asignatura y período'}), 400
+    return jsonify(_grilla(cs, period_id)), 200
+
+
+@grades_bp.route('/grilla', methods=['PUT'])
+@jwt_required()
+def guardar_grilla():
+    """Body: { course_subject_id, period_id, celdas: [{student_id, columna, valor}] }.
+    valor vacío o null borra la nota de esa celda."""
+    claims = get_jwt()
+    if not _staff(claims):
+        return forbidden()
+    data = request.get_json() or {}
+    cs, period_id = _contexto_grilla(claims, data.get('course_subject_id'), data.get('period_id'))
+    if cs is None or not period_id:
+        return jsonify({'error': 'Indica asignatura y período'}), 400
+    ensure_course_open(cs.course)
+
+    alumnos = {a.id for a in _alumnos_activos(cs.course)}
+    celdas = []
+    errores = []
+    for c in data.get('celdas') or []:
+        try:
+            st = int(c.get('student_id'))
+            col = int(c.get('columna'))
+        except (TypeError, ValueError):
+            errores.append({'celda': c, 'error': 'Celda inválida'})
+            continue
+        if st not in alumnos:
+            errores.append({'celda': c, 'error': 'El alumno no está en el curso'})
+            continue
+        if not 1 <= col <= MAX_COLUMNAS:
+            errores.append({'celda': c, 'error': f'Máximo {MAX_COLUMNAS} notas'})
+            continue
+        try:
+            valor = leer_nota(c.get('valor'))
+        except ValueError:
+            errores.append({'celda': c, 'error': 'La nota debe ir de 1,0 a 7,0'})
+            continue
+        celdas.append((st, col, valor))
+    if errores:
+        return jsonify({'error': 'Hay notas que no se pueden guardar', 'detalle': errores}), 400
+
+    _grilla(cs, period_id)   # asegura que las notas antiguas tengan columna
+    existentes = {(g.student_id, g.columna): g for g in
+                  Grade.query.filter_by(course_subject_id=cs.id, period_id=period_id).all()}
+    autor = int(claims['sub'])
+    for st, col, valor in celdas:
+        g = existentes.get((st, col))
+        if valor is None:
+            if g is not None:
+                db.session.delete(g)
+                existentes.pop((st, col))
+        elif g is None:
+            g = Grade(student_id=st, course_subject_id=cs.id, period_id=period_id,
+                      value=valor, columna=col, grade_type='nota', created_by=autor)
+            db.session.add(g)
+            existentes[(st, col)] = g
+        elif g.value != valor:
+            g.value = valor
+    db.session.commit()
+    return jsonify(_grilla(cs, period_id)), 200
+
+
+_PROMPT_ESCANEO = """Esta es una foto de la hoja de notas de un libro de clases de un colegio chileno.
+Asignatura: {asignatura}. Curso: {curso}.
+
+Esta es la lista oficial de alumnos del curso, numerada:
+{lista}
+
+Lee la tabla de calificaciones de la foto. Para cada fila con notas, identifica a
+qué alumno de la lista corresponde (por nombre o por número de lista; los
+apellidos pueden venir abreviados o con faltas de ortografía) y transcribe sus
+notas en el mismo orden de columnas en que aparecen (de izquierda a derecha).
+
+Reglas:
+- Las notas van de 1,0 a 7,0. Si ves «55» o «5 5» es 5,5. Si ves «7» es 7,0.
+- Una celda vacía, tachada o ilegible va como null para conservar la posición.
+- No inventes notas. Si no estás seguro de una, ponla igual y agrégala a "dudosas".
+- No incluyas promedios ni columnas de promedio final.
+
+Responde SOLO con JSON válido con esta forma:
+{{
+  "filas": [
+    {{"numero": 1, "nombre_leido": "texto del nombre como aparece", "notas": [5.5, 6.0, null, 4.2]}}
+  ],
+  "dudosas": [{{"numero": 1, "columna": 3, "motivo": "el número es poco claro"}}],
+  "observaciones": "comentarios sobre la foto o la lectura"
+}}
+Si una fila no calza con nadie de la lista, pon "numero": null."""
+
+
+@grades_bp.route('/escanear', methods=['POST'])
+@jwt_required()
+def escanear_notas():
+    """Lee con IA una foto de la hoja de notas y devuelve una propuesta por
+    alumno. No guarda nada: el profesor la revisa y la pasa a la grilla."""
+    from servicios import ia
+    import json as _json
+
+    claims = get_jwt()
+    if not _staff(claims):
+        return forbidden()
+    data = request.get_json() or {}
+    cs = ensure_course_subject_del_colegio(data.get('course_subject_id'), claims.get('school_id'))
+    if cs is None:
+        return jsonify({'error': 'Indica la asignatura'}), 400
+    imagen = data.get('image')
+    tipo = (data.get('image_type') or 'jpeg').lower()
+    if tipo not in ('jpeg', 'png', 'webp', 'gif'):
+        tipo = 'jpeg'
+    if not imagen:
+        return jsonify({'error': 'Falta la foto'}), 400
+
+    client = ia.cliente()
+    if client is None:
+        return jsonify({'error': 'La lectura con IA no está configurada en el servidor '
+                                 '(falta ANTHROPIC_API_KEY).'}), 503
+
+    alumnos = _alumnos_activos(cs.course)
+    lista = '\n'.join(f'{i}. {a.last_name}, {a.first_name}' for i, a in enumerate(alumnos, 1))
+    prompt = _PROMPT_ESCANEO.format(
+        asignatura=cs.subject.name if cs.subject else '—',
+        curso=cs.course.name if cs.course else '—', lista=lista or '(sin alumnos)')
+    try:
+        r = client.messages.create(
+            model=ia.modelo_vision(), max_tokens=4096,
+            messages=[{'role': 'user', 'content': [
+                {'type': 'image', 'source': {'type': 'base64',
+                                             'media_type': f'image/{tipo}', 'data': imagen}},
+                {'type': 'text', 'text': prompt}]}])
+        leido = _json.loads(ia.limpiar_json(r.content[0].text))
+    except (ValueError, KeyError, IndexError, TypeError):
+        return jsonify({'error': 'No se pudo leer la hoja. Prueba con una foto más nítida, '
+                                 'derecha y con buena luz.'}), 422
+    except Exception as e:
+        return jsonify({'error': ia.explicar_error(e)}), 502
+
+    filas = []
+    for f in leido.get('filas') or []:
+        try:
+            num = int(f.get('numero')) if f.get('numero') is not None else None
+        except (TypeError, ValueError):
+            num = None
+        alumno = alumnos[num - 1] if num and 1 <= num <= len(alumnos) else None
+        notas = []
+        for v in (f.get('notas') or [])[:MAX_COLUMNAS]:
+            try:
+                notas.append(leer_nota(v))
+            except (ValueError, TypeError):
+                notas.append(None)
+        filas.append({'student_id': alumno.id if alumno else None,
+                      'nombre_leido': str(f.get('nombre_leido') or '')[:120],
+                      'numero': num, 'notas': notas})
+    dudosas = []
+    for d in leido.get('dudosas') or []:
+        try:
+            num = int(d.get('numero'))
+            alumno = alumnos[num - 1] if 1 <= num <= len(alumnos) else None
+            dudosas.append({'student_id': alumno.id if alumno else None,
+                            'columna': int(d.get('columna')),
+                            'motivo': str(d.get('motivo') or '')[:200]})
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return jsonify({'filas': filas, 'dudosas': dudosas,
+                    'observaciones': str(leido.get('observaciones') or '')[:500]}), 200
