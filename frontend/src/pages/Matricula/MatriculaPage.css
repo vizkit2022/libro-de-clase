@@ -27,6 +27,12 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mt-curso-n { font-size: 12px; font-weight: 800; min-width: 18px; text-align: right; }
+.mt-cursos-total {
+  display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 14px;
+  border-top: 2px solid #ECE8E3; background: #F7F6F4; font-size: 13px; font-weight: 750; color: #2B1B14;
+}
+.mt-cursos-total > span:first-child { flex: 1; }
+.mt-cursos-total .mt-curso-n { font-size: 14px; }
 .mt-curso-pc {
   font-size: 10.5px; font-weight: 800; color: #7A4B00; background: #FFF0C7;
   padding: 1px 7px; border-radius: 999px;

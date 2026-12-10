@@ -651,6 +651,14 @@ export default function MatriculaPage() {
                 </button>
               ))}
             </div>
+            <div className="mt-cursos-total">
+              <span>Total matriculados</span>
+              {totalPorConfirmar > 0 && (
+                <span className="mt-curso-pc" title={`${totalPorConfirmar} por confirmar`}>{totalPorConfirmar}</span>
+              )}
+              <span className="mt-curso-n" style={{ color: totalAlumnos ? primary : '#D9D2CA' }}
+                title={`${totalAlumnos} matriculados`}>{totalAlumnos}</span>
+            </div>
           </div>
 
           {/* Alumnos del curso */}

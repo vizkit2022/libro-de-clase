@@ -7,7 +7,7 @@ import hashlib
 
 from models import AceptacionContrato, db
 
-VERSION = '1.0'
+VERSION = '1.1'
 FORMAS_DE_PAGO = {'mensual': 'Suscripción mensual con Mercado Pago',
                   'anual': 'Suscripción anual con Mercado Pago'}
 
@@ -37,42 +37,48 @@ def _firma_guardada(a):
 
 
 def texto_contrato(school, plan=None):
-    """El texto del acuerdo con el plan y la forma de pago de este colegio."""
+    """El texto del acuerdo con el plan y la forma de pago de este colegio.
+
+    Un párrafo por cláusula, separados por una línea en blanco: la copia impresa
+    los da formato a partir de esa estructura."""
     plan = plan or plan_acordado(school)
     periodo = 'al año' if plan['frecuencia'] == 'anual' else 'al mes'
     precio = (f"{_clp(plan['monto'])} + IVA {periodo}" if plan['monto'] else 'por definir')
     if plan['uf']:
         precio += f" (tramo de {plan['uf']:g} UF {periodo}, en pesos según la UF del día)"
-    return f"""ACUERDO DE SUSCRIPCIÓN Y TÉRMINOS DEL SERVICIO · Versión {VERSION}
-
-Partes. Proveedor: Recreo Edu, [razón social del proveedor], RUT [RUT].
-Colegio: {school.name}.
-
-1. Objeto. El proveedor da al colegio acceso a la plataforma Recreo Edu durante la vigencia
-de este acuerdo: libro de clases, matrícula, notas, asistencia, convivencia, cobros y
-comunicación con apoderados.
-
-2. Plan y precio. Plan: {plan['nombre'] or 'por definir'}. Precio: {precio}.
-Forma de pago: {plan['forma_pago']}, con cobro automático en la tarjeta o cuenta que el
-colegio registre en Mercado Pago.
-
-3. Atrasos. Si un cobro no se paga, el proveedor avisa por escrito y puede suspender el
-acceso hasta regularizar.
-
-4. Vigencia y término. El acuerdo rige desde la suscripción y se renueva por el mismo
-período salvo aviso escrito de cualquiera de las partes con 30 días de anticipación. Las
-cuotas ya pagadas no se devuelven.
-
-5. Datos. El colegio es responsable de los datos de sus estudiantes y apoderados y declara
-contar con las autorizaciones necesarias. El proveedor los usa solo para prestar el
-servicio, con medidas de seguridad razonables, y los devuelve o elimina al término.
-
-6. Usuarios. Cada usuario usa credenciales personales. El colegio responde por el uso de
-sus cuentas.
-
-Aceptación en línea: quien acepta confirma con su nombre y cargo que tiene facultad para
-obligar al colegio. Quedan registrados la fecha, la hora y el texto aceptado.
-"""
+    datos_colegio = f"Colegio: {school.name}"
+    if school.rbd:
+        datos_colegio += f", RBD {school.rbd}"
+    if school.rut:
+        datos_colegio += f", RUT {school.rut}"
+    datos_colegio += ", representado por quien acepta en línea con facultad para obligarlo."
+    parrafos = [
+        "ACUERDO DE SUSCRIPCIÓN Y TÉRMINOS DEL SERVICIO",
+        f"Versión {VERSION}",
+        "Partes. Proveedor: Kolevia.cl, en adelante «Recreo Edu», plataforma para colegios, "
+        "representada por Lunalabs SpA, RUT 76.568.200-2, con domicilio en Coyam Poniente 146. "
+        + datos_colegio,
+        "1. Objeto. El proveedor da al colegio acceso a la plataforma Recreo Edu durante la "
+        "vigencia de este acuerdo: libro de clases, matrícula, notas, asistencia, convivencia, "
+        "cobros y comunicación con apoderados.",
+        f"2. Plan y precio. Plan: {plan['nombre'] or 'por definir'}. Precio: {precio}. "
+        f"Forma de pago: {plan['forma_pago']}, con cobro automático en la tarjeta o cuenta que "
+        "el colegio registre en Mercado Pago.",
+        "3. Atrasos. Si un cobro no se paga, el proveedor avisa por escrito y puede suspender "
+        "el acceso hasta regularizar.",
+        "4. Vigencia y término. El acuerdo rige desde la suscripción y se renueva por el mismo "
+        "período salvo aviso escrito de cualquiera de las partes con 30 días de anticipación. "
+        "Las cuotas ya pagadas no se devuelven.",
+        "5. Datos. El colegio es responsable de los datos de sus estudiantes y apoderados y "
+        "declara contar con las autorizaciones necesarias. El proveedor los usa solo para "
+        "prestar el servicio, con medidas de seguridad razonables, y los devuelve o elimina al "
+        "término.",
+        "6. Usuarios. Cada usuario usa credenciales personales. El colegio responde por el uso "
+        "de sus cuentas.",
+        "Aceptación en línea. Quien acepta confirma con su nombre y cargo que tiene facultad "
+        "para obligar al colegio. Quedan registrados la fecha, la hora y el texto aceptado.",
+    ]
+    return "\n\n".join(parrafos) + "\n"
 
 
 def huella(texto, plan, nombre, user_id, fecha_iso):
