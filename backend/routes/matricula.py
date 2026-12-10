@@ -686,8 +686,9 @@ def correos_alumno(student_id):
 @jwt_required()
 @school_required
 def enviar_ficha(student_id):
-    """Body: {clave, comprobante: bool, year}. Envía la ficha (y opcionalmente el
-    comprobante) como PDF adjunto al correo elegido de la ficha del alumno."""
+    """Body: {clave, comprobante: bool, year, email?}. Envía la ficha (y opcionalmente el
+    comprobante) como PDF adjunto al correo elegido de la ficha del alumno, o a
+    `email` cuando clave es 'otro'."""
     from html import escape as h
     from models import School
     from servicios.correo import correo_configurado, enviar_correo
@@ -697,9 +698,18 @@ def enviar_ficha(student_id):
     data = request.get_json(silent=True) or {}
     if not correo_configurado():
         return jsonify({'error': 'El envío de correos no está configurado en la plataforma'}), 503
-    destino = next((c for c in _correos_del_alumno(alumno) if c['clave'] == data.get('clave')), None)
+    if data.get('clave') == 'otro':
+        # Un correo escrito a mano (por ejemplo, para probar el envío)
+        otro = (data.get('email') or '').strip()
+        if not _RE_CORREO.match(otro) or len(otro) > 150:
+            return jsonify({'error': 'Escribe un correo válido'}), 400
+        destino = {'nombre': '', 'email': otro}
+    else:
+        destino = next((c for c in _correos_del_alumno(alumno)
+                        if c['clave'] == data.get('clave')), None)
     if destino is None:
         return jsonify({'error': 'Elige un correo de la ficha del alumno'}), 400
+    saludo = f'Hola {destino["nombre"]}:' if destino['nombre'] else 'Hola:'
 
     year = data.get('year')
     try:
@@ -723,12 +733,12 @@ def enviar_ficha(student_id):
     alumno_nom = f'{alumno.first_name} {alumno.last_name}'.strip()
     docs = 'la ficha de matrícula' + (' y el comprobante de matrícula' if len(adjuntos) > 1 else '')
     asunto = f'Ficha de matrícula {year} · {alumno_nom}'
-    texto = (f'Hola {destino["nombre"]}:\n\n{nom_col} te envía {docs} de {alumno_nom}'
+    texto = (f'{saludo}\n\n{nom_col} te envía {docs} de {alumno_nom}'
              f'{" (" + curso + ")" if curso else ""} para el año {year}. Van adjuntos en PDF.\n\n'
              'Revisa que los datos estén correctos. Si algo no coincide, responde este correo '
              'o avisa en el colegio.\n\n' + nom_col)
     html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#111827">
-  <p style="font-size:15px">Hola {h(destino['nombre'])}:</p>
+  <p style="font-size:15px">{h(saludo)}</p>
   <p style="font-size:14px;line-height:1.5">{h(nom_col)} te envía {docs} de
     <b>{h(alumno_nom)}</b>{(' (' + h(curso) + ')') if curso else ''} para el año {year}.
     Van adjuntos en PDF.</p>

@@ -222,6 +222,32 @@ test('envía la ficha por correo al familiar elegido, con el comprobante', async
   expect(await screen.findByText(/Ficha enviada a jorge@example.com/)).toBeInTheDocument();
 });
 
+test('envía la ficha a otro correo escrito a mano', async () => {
+  const getBase = axios.get.getMockImplementation();
+  axios.get.mockImplementation((url) => {
+    if (/\/alumnos\/101\/correos/.test(url)) {
+      return Promise.resolve({ data: { configurado: true, correos: [
+        { clave: 'f1', nombre: 'Marta Activa', parentesco: 'Madre', email: 'marta@example.com', titular: true },
+      ] } });
+    }
+    return getBase(url);
+  });
+  axios.post.mockImplementation(() => Promise.resolve({ data: { enviado_a: 'yo@example.com', adjuntos: 2 } }));
+
+  renderPage();
+  await screen.findByText(/Activa, Ana/);
+  await userEvent.click(screen.getByRole('button', { name: /Enviar ficha de Ana Activa por correo/ }));
+  const dialogo = await screen.findByRole('dialog', { name: 'Enviar ficha por correo' });
+  const campo = await within(dialogo).findByRole('textbox', { name: 'Otro correo' });
+  await userEvent.type(campo, 'yo@example');
+  expect(within(dialogo).getByRole('button', { name: /^Enviar$/ })).toBeDisabled();
+  await userEvent.type(campo, '.com');
+  await userEvent.click(within(dialogo).getByRole('button', { name: /^Enviar$/ }));
+  await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
+    '/api/matricula/alumnos/101/enviar-ficha',
+    { clave: 'otro', email: 'yo@example.com', comprobante: true, year: 2027 }));
+});
+
 test('el profesor no ve el botón de enviar ficha', async () => {
   mockAuth.user = { id: 2, role: 'profesor', first_name: 'P', last_name: 'R' };
   renderPage();

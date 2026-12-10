@@ -88,10 +88,13 @@ function MenuFila({ children, etiqueta }) {
 
 // ── Modal de una acción sobre la matrícula ──────────────────────────
 // ── Enviar la ficha por correo ──────────────────────────────────────────
-// Solo a correos que ya están en la ficha del alumno (familia o apoderados).
+// A un correo de la ficha del alumno (familia o apoderados) o a otro escrito a mano.
+const RE_CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
 function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
   const [datos, setDatos] = useState(null);
   const [clave, setClave] = useState('');
+  const [otro, setOtro] = useState('');
   const [comprobante, setComprobante] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -101,7 +104,7 @@ function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
       .then(r => {
         setDatos(r.data);
         const pri = r.data.correos.find(c => c.titular) || r.data.correos[0];
-        if (pri) setClave(pri.clave);
+        setClave(pri ? pri.clave : 'otro');
       })
       .catch(e => setError(msgError(e, 'No se pudieron cargar los correos de la familia')));
   }, [alumno.id]);
@@ -110,7 +113,7 @@ function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
     setEnviando(true); setError('');
     try {
       const r = await axios.post(`/api/matricula/alumnos/${alumno.id}/enviar-ficha`,
-        { clave, comprobante, year });
+        { clave, comprobante, year, ...(clave === 'otro' ? { email: otro.trim() } : {}) });
       onEnviado(r.data.enviado_a);
     } catch (e) {
       setError(msgError(e, 'No se pudo enviar la ficha'));
@@ -119,7 +122,8 @@ function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
   };
 
   const correos = datos?.correos || [];
-  const listo = datos && datos.configurado && correos.length > 0;
+  const listo = datos && datos.configurado;
+  const otroValido = RE_CORREO.test(otro.trim());
 
   return (
     <Modal titulo="Enviar ficha por correo" ancho={500} ocupado={enviando} onClose={onClose}
@@ -127,7 +131,7 @@ function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
       pie={<>
         <button type="button" className="ui-btn" onClick={onClose} disabled={enviando}>Cancelar</button>
         <button type="button" className="ui-btn ui-btn-pri" onClick={enviar}
-          disabled={!listo || !clave || enviando}>
+          disabled={!listo || !clave || (clave === 'otro' && !otroValido) || enviando}>
           <Icono nombre="correo" tam={14} /> {enviando ? 'Enviando…' : 'Enviar'}
         </button>
       </>}>
@@ -141,7 +145,7 @@ function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
       {datos && datos.configurado && !correos.length && (
         <div className="ui-aviso ui-aviso-alerta">
           La ficha de este alumno no tiene correos de apoderados ni familiares.
-          Agrega uno en la ficha del alumno y vuelve a intentarlo.
+          Puedes escribir uno abajo o agregarlo en la ficha del alumno.
         </div>
       )}
       {listo && (
@@ -158,6 +162,20 @@ function ModalEnviarFicha({ alumno, year, onClose, onEnviado }) {
                 </span>
               </label>
             ))}
+            <label className={`mt-correo${clave === 'otro' ? ' on' : ''}`}>
+              <input type="radio" name="correo" checked={clave === 'otro'}
+                onChange={() => setClave('otro')} disabled={enviando} />
+              <span style={{ flex: 1 }}>
+                <b>Otro correo</b> <i>escríbelo tú, por ejemplo para probar</i>
+                <input type="email" className="mt-correo-otro" placeholder="nombre@correo.cl"
+                  aria-label="Otro correo" value={otro} disabled={enviando} maxLength={150}
+                  onFocus={() => setClave('otro')}
+                  onChange={e => { setOtro(e.target.value); setClave('otro'); }} />
+                {clave === 'otro' && otro.trim() && !otroValido && (
+                  <small className="mt-correo-err">Revisa el correo: falta algo.</small>
+                )}
+              </span>
+            </label>
           </div>
           <label className="ui-check" style={{ marginTop: 6 }}>
             <input type="checkbox" checked={comprobante} disabled={enviando}

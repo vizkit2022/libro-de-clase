@@ -70,6 +70,23 @@ def test_no_envia_a_un_correo_cualquiera(client, headers, alumno, enviados):
     assert not enviados
 
 
+def test_envia_a_otro_correo_escrito(client, headers, alumno, enviados):
+    r = client.post(f'/api/matricula/alumnos/{alumno}/enviar-ficha', headers=headers['admin'],
+                    json={'clave': 'otro', 'email': ' prueba@example.com ', 'comprobante': False})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()['enviado_a'] == 'prueba@example.com'
+    assert enviados[0]['destino'] == 'prueba@example.com'
+    assert len(enviados[0]['adjuntos']) == 1
+
+
+def test_otro_correo_invalido(client, headers, alumno, enviados):
+    for malo in ('', 'sin-arroba', 'a@b'):
+        r = client.post(f'/api/matricula/alumnos/{alumno}/enviar-ficha', headers=headers['admin'],
+                        json={'clave': 'otro', 'email': malo})
+        assert r.status_code == 400
+    assert not enviados
+
+
 def test_profesor_no_envia(client, headers, alumno, enviados):
     r = client.post(f'/api/matricula/alumnos/{alumno}/enviar-ficha', headers=headers['profesor'],
                     json={'clave': 'f1'})
