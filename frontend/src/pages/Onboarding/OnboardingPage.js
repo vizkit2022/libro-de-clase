@@ -969,7 +969,7 @@ function PasoCarga({ year, paso, recargar, navegar }) {
   const traer = useCallback(async () => {
     const [c, d] = await Promise.all([
       axios.get(`/api/courses/?year=${year}`).catch(() => ({ data: [] })),
-      axios.get('/api/users/?role=profesor').catch(() => ({ data: [] })),
+      axios.get('/api/users/?role=docentes').catch(() => ({ data: [] })),
     ]);
     setCursos(Array.isArray(c.data) ? c.data : []);
     setDocentes(Array.isArray(d.data) ? d.data : []);
@@ -1014,7 +1014,7 @@ function PasoCarga({ year, paso, recargar, navegar }) {
                                 style={{ border: '1px solid #ECE8E3', borderRadius: 8, padding: '5px 9px', fontSize: 12.5, fontFamily: 'inherit', minWidth: 190 }}>
                           <option value="">Sin asignar</option>
                           {docentes.map(d => (
-                            <option key={d.id} value={d.id}>{d.first_name} {d.last_name}</option>
+                            <option key={d.id} value={d.id}>{d.first_name} {d.last_name}{d.role === 'admin' ? ' (Administrador)' : d.role === 'directivo' ? ' (Directivo)' : ''}</option>
                           ))}
                         </select>
                       </td>

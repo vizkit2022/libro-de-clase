@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import UserAvatar, { avatarColor, compressImage, useUserPhoto } from '../../components/UserAvatar/UserAvatar';
 
 const ROLES = ['admin','directivo','profesor','apoderado','alumno'];
+// Roles que pueden hacer clases y ser profesor jefe
+const ROLES_DOCENTES = ['profesor','directivo','admin'];
 
 function PhotoUploadSection({ editing, form, pendingPhoto, setPendingPhoto, primary }) {
   const fileRef = React.useRef(null);
@@ -168,7 +170,7 @@ export default function UsersPage() {
         setSelectedStudents(data.map(s => s.id));
       } catch(e) { /* sin alumnos aún */ }
     }
-    if (u.role === 'profesor') {
+    if (ROLES_DOCENTES.includes(u.role)) {
       try {
         const { data } = await axios.get(`/api/users/${u.id}/courses`);
         setTeacherCourses(data);
@@ -517,7 +519,7 @@ export default function UsersPage() {
                   )}
 
                   {/* Cursos del profesor (solo al editar) */}
-                  {form.role === 'profesor' && editing && (
+                  {ROLES_DOCENTES.includes(form.role) && editing && (
                     <div className="form-group" style={{ gridColumn: '1/-1' }}>
                       <label>📚 Cursos asignados</label>
                       {teacherCourses.length === 0 ? (
@@ -527,7 +529,7 @@ export default function UsersPage() {
                           textAlign: 'center'
                         }}>
                           <p style={{ fontSize: 13, color: '#9C8A7E', margin: 0 }}>
-                            Este profesor no tiene cursos asignados aún.
+                            Todavía no tiene cursos asignados.
                           </p>
                           <p style={{ fontSize: 12, color: '#9C8A7E', margin: '4px 0 0' }}>
                             Asígna cursos y asignaturas desde la sección <strong>Cursos</strong>.

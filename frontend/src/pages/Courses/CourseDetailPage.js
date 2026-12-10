@@ -93,7 +93,7 @@ export default function CourseDetailPage() {
         axios.get(`/api/courses/${id}`),
         axios.get('/api/users/?role=alumno'),
         axios.get('/api/subjects/'),
-        axios.get('/api/users/?role=profesor'),
+        axios.get('/api/users/?role=docentes'),
       ]);
       setCourse(courseRes.data);
       setAllStudents(studRes.data);
@@ -147,7 +147,7 @@ export default function CourseDetailPage() {
                       fontSize: 13, fontFamily: 'inherit' }}>
                     <option value="">Sin profesor jefe</option>
                     {allTeachers.map(t => (
-                      <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>
+                      <option key={t.id} value={t.id}>{t.first_name} {t.last_name}{t.role === 'admin' ? ' (Administrador)' : t.role === 'directivo' ? ' (Directivo)' : ''}</option>
                     ))}
                   </select>
                   <button onClick={() => setEditandoJefe(false)}
@@ -300,7 +300,7 @@ export default function CourseDetailPage() {
                             color: cs.teacher ? '#5C463A' : '#7A4B00' }}>
                           <option value="">Sin profesor</option>
                           {allTeachers.map(t => (
-                            <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>
+                            <option key={t.id} value={t.id}>{t.first_name} {t.last_name}{t.role === 'admin' ? ' (Administrador)' : t.role === 'directivo' ? ' (Directivo)' : ''}</option>
                           ))}
                         </select>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -396,7 +396,7 @@ export default function CourseDetailPage() {
                   <label>Profesor</label>
                   <select value={subjectForm.teacher_id} onChange={e => setSubjectForm({...subjectForm, teacher_id: e.target.value})}>
                     <option value="">Sin asignar</option>
-                    {allTeachers.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>)}
+                    {allTeachers.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name}{t.role === 'admin' ? ' (Administrador)' : t.role === 'directivo' ? ' (Directivo)' : ''}</option>)}
                   </select>
                 </div>
                 <div className="form-group">

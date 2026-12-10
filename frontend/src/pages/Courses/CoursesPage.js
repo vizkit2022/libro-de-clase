@@ -26,7 +26,7 @@ export default function CoursesPage() {
   const fetchData = useCallback(async () => {
     const [courseRes, teacherRes] = await Promise.all([
       axios.get(`/api/courses/?year=${year}`),
-      axios.get('/api/users/?role=profesor')
+      axios.get('/api/users/?role=docentes')
     ]);
     setCourses(courseRes.data);
     setTeachers(teacherRes.data);
@@ -142,7 +142,7 @@ export default function CoursesPage() {
                     <label>Profesor jefe</label>
                     <select value={form.head_teacher_id} onChange={e => setForm({...form, head_teacher_id: e.target.value})}>
                       <option value="">Sin asignar</option>
-                      {teachers.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>)}
+                      {teachers.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name}{t.role === 'admin' ? ' (Administrador)' : t.role === 'directivo' ? ' (Directivo)' : ''}</option>)}
                     </select>
                   </div>
                   <div className="form-group" style={{ gridColumn: '1/-1' }}>

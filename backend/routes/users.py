@@ -28,6 +28,9 @@ def require_roles(*roles):
         return decorated
     return decorator
 
+ROLES_DOCENTES = ('profesor', 'directivo', 'admin')
+
+
 @users_bp.route('/', methods=['GET'])
 @jwt_required()
 def get_users():
@@ -38,7 +41,10 @@ def get_users():
         return forbidden()
     role_filter = request.args.get('role')
     query = User.query.filter_by(school_id=school_id)
-    if role_filter:
+    if role_filter == 'docentes':
+        # Quienes pueden hacer clases o ser profesor jefe: directivos y administradores también
+        query = query.filter(User.role.in_(ROLES_DOCENTES))
+    elif role_filter:
         query = query.filter_by(role=role_filter)
     users = query.order_by(User.last_name).all()
     return jsonify([u.to_dict() for u in users]), 200

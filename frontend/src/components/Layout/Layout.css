@@ -766,6 +766,8 @@ tr:hover td { background: #F7F6F4; }
   display: flex; align-items: center; gap: 10px; padding: 13px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, .07);
 }
+.kv-lat-colegio-link { color: inherit; text-decoration: none; cursor: pointer; transition: background .15s; }
+.kv-lat-colegio-link:hover, .kv-lat-colegio-link.active { background: rgba(255, 255, 255, .06); }
 .kv-sello {
   width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; overflow: hidden;
   background: var(--sol);

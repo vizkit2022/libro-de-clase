@@ -207,17 +207,30 @@ export default function Layout() {
           <Marca tam={34} claro soloCampana={angosto} />
         </div>
 
-        <div className="kv-lat-colegio" title={angosto ? school?.name : undefined}>
-          <span className="kv-sello">
-            {school?.logo_url
-              ? <img src={school.logo_url} alt="" />
-              : sigla}
-          </span>
-          <span className="kv-colegio-txt">
-            <i>{ROLES[user?.role] || user?.role}</i>
-            <b>{school?.name || 'Colegio'}</b>
-          </span>
-        </div>
+        {(() => {
+          const contenido = (
+            <>
+              <span className="kv-sello">
+                {school?.logo_url
+                  ? <img src={school.logo_url} alt="" />
+                  : sigla}
+              </span>
+              <span className="kv-colegio-txt">
+                <i>{ROLES[user?.role] || user?.role}</i>
+                <b>{school?.name || 'Colegio'}</b>
+              </span>
+            </>
+          );
+          // Administración: un clic en el colegio abre su ficha (Parámetros) para editarla
+          return ['admin', 'directivo'].includes(user?.role) ? (
+            <NavLink to="/parameters" className="kv-lat-colegio kv-lat-colegio-link"
+              title={angosto ? `${school?.name || 'Colegio'} · editar datos` : 'Editar datos del colegio'}>
+              {contenido}
+            </NavLink>
+          ) : (
+            <div className="kv-lat-colegio" title={angosto ? school?.name : undefined}>{contenido}</div>
+          );
+        })()}
 
         {ROLES_CON_ANIO.includes(user?.role) && (
           <SelectorAnio
