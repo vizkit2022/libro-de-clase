@@ -5,12 +5,12 @@ from datetime import date, timedelta
 import pytest
 
 from conftest import login
-from models import db, AjusteSuscripcion, School, Subscription, User
+from models import db, AjusteSuscripcion, School, Subscription, User, Course, Enrollment
 from servicios import ajuste_suscripciones as ajuste
 from servicios import mercadopago as mp
 
 HOY = date(2026, 11, 5)
-UF = 40000     # conftest fija este valor: 0,7 UF = $28.000; 1,3 UF = $52.000
+UF = 40000     # conftest fija este valor: 1,3 UF = $52.000; 2 UF = $80.000; 3 UF = $120.000
 
 
 @pytest.fixture
@@ -39,18 +39,24 @@ def falsos(monkeypatch):
     return F
 
 
-def colegio_suscrito(app, monto=28000, usuarios=0, automatico=True):
+def colegio_suscrito(app, monto=52000, usuarios=0, automatico=True):
     with app.app_context():
         s = School(name=f'Colegio {uuid.uuid4().hex[:6]}', origen='autoregistro', is_active=True,
                    plan_automatico=automatico, plan_monto=monto, plan_frecuencia='mensual',
-                   plan_nombre='1 a 3 usuarios', plan_uf=0.7)
+                   plan_nombre='1 a 100 alumnos', plan_uf=1.3)
         db.session.add(s)
         db.session.flush()
-        for i in range(usuarios + 1):
-            u = User(school_id=s.id, email=f'{"admin" if i == 0 else "d"}{uuid.uuid4().hex[:8]}@ejemplo.cl',
-                     first_name='A', last_name='B', role='admin' if i == 0 else 'profesor', is_active=True)
-            u.set_password('x' * 8)
-            db.session.add(u)
+        admin = User(school_id=s.id, email=f'admin{uuid.uuid4().hex[:8]}@ejemplo.cl',
+                     first_name='A', last_name='B', role='admin', is_active=True)
+        admin.set_password('x' * 8)
+        db.session.add(admin)
+        c = Course(school_id=s.id, name='1° Básico', year=2026)
+        db.session.add(c); db.session.flush()
+        for i in range(usuarios):    # alumnos con matrícula vigente
+            u = User(school_id=s.id, email=f'a{uuid.uuid4().hex[:8]}@ejemplo.cl', first_name='A',
+                     last_name='B', role='alumno', is_active=True, password_hash='sin-clave')
+            db.session.add(u); db.session.flush()
+            db.session.add(Enrollment(student_id=u.id, course_id=c.id, year=2026, status='activo'))
         sub = Subscription(school_id=s.id, status='authorized', amount=monto, currency='CLP',
                            mp_subscription_id=f'pre-{uuid.uuid4().hex[:8]}',
                            mp_payer_email='paga@ejemplo.cl')
@@ -66,28 +72,28 @@ def filas(app, sid):
 
 
 def test_si_sube_avisa_primero_y_cambia_al_vencer_el_aviso(app, falsos):
-    sid, pre = colegio_suscrito(app, usuarios=3)    # 4 usuarios: 1,3 UF
+    sid, pre = colegio_suscrito(app, usuarios=150)    # 150 alumnos: 2 UF
     with app.app_context():
         r = ajuste.revisar(HOY)
         assert r['avisados'] == 1 and falsos.llamadas == []
         assert len(falsos.correos) == 2             # administrador y quien paga
-        assert '$28.000 a $52.000' in falsos.correos[0][2]
-        assert filas(app, sid) == [('avisado', 52000, HOY + timedelta(days=10))]
+        assert '$52.000 a $80.000' in falsos.correos[0][2]
+        assert filas(app, sid) == [('avisado', 80000, HOY + timedelta(days=10))]
 
         assert ajuste.revisar(HOY + timedelta(days=9))['aplicados'] == 0
         assert falsos.llamadas == []
         assert ajuste.revisar(HOY + timedelta(days=10))['aplicados'] == 1
 
         assert falsos.llamadas == [('PUT', f'/preapproval/{pre}',
-                                    {'auto_recurring': {'transaction_amount': 52000, 'currency_id': 'CLP'}})]
+                                    {'auto_recurring': {'transaction_amount': 80000, 'currency_id': 'CLP'}})]
         s = db.session.get(School, sid)
-        assert (s.plan_monto, s.plan_nombre, s.plan_uf) == (52000, '4 a 10 usuarios', 1.3)
-        assert Subscription.query.filter_by(school_id=sid).first().amount == 52000
+        assert (s.plan_monto, s.plan_nombre, s.plan_uf) == (80000, '101 a 200 alumnos', 2.0)
+        assert Subscription.query.filter_by(school_id=sid).first().amount == 80000
     assert filas(app, sid)[0][0] == 'aplicado'
 
 
 def test_sin_aviso_enviado_no_hay_alza_y_se_reintenta(app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     falsos.correo_ok = False
     with app.app_context():
         r = ajuste.revisar(HOY)
@@ -99,15 +105,15 @@ def test_sin_aviso_enviado_no_hay_alza_y_se_reintenta(app, falsos):
 
 
 def test_si_baja_se_aplica_de_inmediato(app, falsos):
-    sid, pre = colegio_suscrito(app, monto=52000)   # 1 usuario pagando el tramo 2
+    sid, pre = colegio_suscrito(app, monto=80000)   # 1 usuario pagando el tramo 2
     with app.app_context():
         assert ajuste.revisar(HOY)['aplicados'] >= 1
-    assert ('PUT', f'/preapproval/{pre}', {'auto_recurring': {'transaction_amount': 28000, 'currency_id': 'CLP'}}) in falsos.llamadas
+    assert ('PUT', f'/preapproval/{pre}', {'auto_recurring': {'transaction_amount': 52000, 'currency_id': 'CLP'}}) in falsos.llamadas
     assert filas(app, sid)[0][0] == 'aplicado'
 
 
 def test_un_solo_ajuste_por_mes(app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         ajuste.revisar(HOY)
         correos = len(falsos.correos)
@@ -116,30 +122,30 @@ def test_un_solo_ajuste_por_mes(app, falsos):
 
 
 def test_si_baja_durante_el_aviso_cobra_lo_menor(app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=11)     # 12 usuarios: 2,5 UF = $100.000
+    sid, _ = colegio_suscrito(app, usuarios=250)    # 250 alumnos: 3 UF = $120.000
     with app.app_context():
         ajuste.revisar(HOY)
-        assert filas(app, sid)[0][1] == 100000
-        for u in User.query.filter_by(school_id=sid, role='profesor').limit(8):
-            u.is_active = False
+        assert filas(app, sid)[0][1] == 120000
+        for e in Enrollment.query.join(Course).filter(Course.school_id == sid).limit(100):
+            e.status, e.is_active = 'retirado', False
         db.session.commit()                         # quedan 4: 1,3 UF = $52.000
         ajuste.revisar(HOY + timedelta(days=1))
-    assert filas(app, sid)[0][1] == 52000
+    assert filas(app, sid)[0][1] == 80000
 
 
 def test_si_vuelve_al_monto_actual_el_aviso_se_cancela(app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         ajuste.revisar(HOY)
-        for u in User.query.filter_by(school_id=sid, role='profesor').all():
-            u.is_active = False
+        for e in Enrollment.query.join(Course).filter(Course.school_id == sid).all():
+            e.status, e.is_active = 'retirado', False
         db.session.commit()
         ajuste.revisar(HOY + timedelta(days=11))
     assert filas(app, sid)[0][0] == 'cancelado'
 
 
 def test_error_de_mercado_pago_queda_pendiente(app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         ajuste.revisar(HOY)
         falsos.mp_ok = False
@@ -153,7 +159,7 @@ def test_error_de_mercado_pago_queda_pendiente(app, falsos):
 
 
 def test_sobre_el_ultimo_tramo_no_cambia_nada_y_queda_en_revision(app, falsos):
-    sid, pre = colegio_suscrito(app, usuarios=45)
+    sid, pre = colegio_suscrito(app, usuarios=801)
     with app.app_context():
         ajuste.revisar(HOY)
     assert filas(app, sid)[0][0] == 'revision'
@@ -162,7 +168,7 @@ def test_sobre_el_ultimo_tramo_no_cambia_nada_y_queda_en_revision(app, falsos):
 
 @pytest.mark.parametrize('cambio', ['automatico', 'pausada', 'simulada', 'anual'])
 def test_no_toca_lo_que_no_corresponde(app, falsos, cambio):
-    sid, pre = colegio_suscrito(app, usuarios=3)
+    sid, pre = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         s = db.session.get(School, sid)
         sub = Subscription.query.filter_by(school_id=sid).first()
@@ -183,7 +189,7 @@ def test_no_toca_lo_que_no_corresponde(app, falsos, cambio):
 @pytest.mark.parametrize('falta', ['MP_ACCESS_TOKEN', 'RESEND_API_KEY'])
 def test_sin_mercado_pago_o_correo_no_corre(app, falsos, monkeypatch, falta):
     monkeypatch.delenv(falta)
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         assert ajuste.revisar(HOY)['detenido']
     assert filas(app, sid) == []
@@ -191,7 +197,7 @@ def test_sin_mercado_pago_o_correo_no_corre(app, falsos, monkeypatch, falta):
 
 def test_sin_uf_de_hoy_no_corre(app, falsos, monkeypatch):
     from routes import sitio
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     def falla():
         raise ValueError('sin servicio')
     sitio._UF_CACHE.update({'dia': date(2020, 1, 1), 'valor': 39000.0, 'fecha': '2020-01-01'})
@@ -247,7 +253,7 @@ def test_sin_activar_no_arranca_el_hilo(app, monkeypatch):
 
 
 def test_vista_previa_no_repite_lo_ya_avisado(app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         assert any(p['school_id'] == sid for p in ajuste.vista_previa())
         ajuste.revisar(HOY)
@@ -262,10 +268,10 @@ def sa(client):
 
 
 def test_panel_lista_previsto_revisa_y_cancela(client, app, sa, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     d = client.get('/api/super-admin/ajustes', headers=sa).get_json()
     assert d['automatico'] is False and d['mp_configurado'] and d['correo_configurado']
-    assert [p for p in d['previsto'] if p['school_id'] == sid][0]['monto_nuevo'] == 52000
+    assert [p for p in d['previsto'] if p['school_id'] == sid][0]['monto_nuevo'] == 80000
 
     r = client.post('/api/super-admin/ajustes/revisar', headers=sa)
     assert r.status_code == 200 and r.get_json()['avisados'] >= 1
@@ -285,7 +291,7 @@ def test_panel_solo_super_admin(client):
 
 
 def test_el_colegio_ve_el_cambio_avisado(client, app, falsos):
-    sid, _ = colegio_suscrito(app, usuarios=3)
+    sid, _ = colegio_suscrito(app, usuarios=150)
     with app.app_context():
         ajuste.revisar(HOY)
         correo = User.query.filter_by(school_id=sid, role='admin').first()
@@ -294,5 +300,5 @@ def test_el_colegio_ve_el_cambio_avisado(client, app, falsos):
         email = correo.email
     h = login(client, email, 'clave-del-admin')
     d = client.get('/api/payments/plan', headers=h).get_json()
-    assert d['ajuste']['monto_nuevo'] == 52000
+    assert d['ajuste']['monto_nuevo'] == 80000
     assert d['ajuste']['aplicar_desde'] == (HOY + timedelta(days=10)).isoformat()

@@ -139,7 +139,7 @@ export default function PlanPage() {
         <div className="pl-caja">
           <p className="ui-vacio">
             {tramo?.sobre_limite
-              ? `Tienes ${tramo.usuarios} docentes y administradores. Con más de ${tramo.tope} el plan se conversa: escríbenos y lo dejamos listo.`
+              ? `Tienes ${tramo.usuarios} alumnos matriculados. Con más de ${tramo.tope} el plan se conversa: escríbenos y lo dejamos listo.`
               : tramo && !tramo.uf_disponible
                 ? 'No pudimos obtener el valor de la UF de hoy. Vuelve a intentarlo en unos minutos.'
                 : 'Tu colegio aún no tiene un plan asignado. Escríbenos y lo activamos.'}
@@ -160,8 +160,8 @@ export default function PlanPage() {
           <dl className="pl-datos">
             {tramo && (
               <div>
-                <dt>Usuarios que cuentan</dt>
-                <dd>{tramo.usuarios} {tramo.usuarios === 1 ? 'docente o administrador' : 'docentes y administradores'}</dd>
+                <dt>Alumnos que cuentan</dt>
+                <dd>{tramo.usuarios} {tramo.usuarios === 1 ? 'alumno matriculado' : 'alumnos matriculados'}</dd>
               </div>
             )}
             <div>
@@ -185,7 +185,7 @@ export default function PlanPage() {
           {ajuste && (
             <div className="ui-aviso ui-aviso-info">
               Desde el {fecha(ajuste.aplicar_desde)}, tu suscripción pasará a {clp(ajuste.monto_nuevo)} al mes,
-              según tu tramo de usuarios y el valor de la UF.
+              según tu tramo de alumnos y el valor de la UF.
             </div>
           )}
           {estado === 'vencido' && (

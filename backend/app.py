@@ -539,13 +539,34 @@ def seed_authorization_templates():
         print(f"⚠️  No se pudieron crear las plantillas de autorización: {e}")
 
 
-TRAMOS_INICIALES = (
-    ('1 a 3 usuarios', 1, 3, 0.7),
-    ('4 a 10 usuarios', 4, 10, 1.3),
-    ('11 a 20 usuarios', 11, 20, 2.5),
-    ('21 a 30 usuarios', 21, 30, 4.0),
-    ('31 a 40 usuarios', 31, 40, 6.0),
+TRAMOS_INICIALES = (     # por alumnos con matrícula vigente
+    ('1 a 100 alumnos', 1, 100, 1.3),
+    ('101 a 200 alumnos', 101, 200, 2.0),
+    ('201 a 350 alumnos', 201, 350, 3.0),
+    ('351 a 500 alumnos', 351, 500, 4.0),
+    ('501 a 800 alumnos', 501, 800, 5.5),
 )
+DESCRIPCION_TRAMO = ('Se cuentan los alumnos con matrícula vigente; docentes, administradores '
+                     'y apoderados no se cobran.')
+
+
+def _tramos_por_alumnos():
+    """Una vez: los tramos por docentes y administradores pasan a ser por alumnos.
+    Se reconoce el catálogo antiguo porque ningún tramo pasa de 40."""
+    from models import PlanCatalogo
+    activos = PlanCatalogo.query.filter(PlanCatalogo.usuarios_min.isnot(None)).all()
+    if not activos or max(t.usuarios_max or 0 for t in activos) > 40:
+        return
+    for t in activos:
+        db.session.delete(t)
+    db.session.flush()
+    for i, (nombre, desde, hasta, uf) in enumerate(TRAMOS_INICIALES):
+        db.session.add(PlanCatalogo(
+            nombre=nombre, monto_uf=uf, usuarios_min=desde, usuarios_max=hasta,
+            frecuencia='mensual', dias_prueba=activos[0].dias_prueba or 30, activo=True,
+            predeterminado=i == 0, descripcion=DESCRIPCION_TRAMO))
+    db.session.commit()
+    print('✅ Migración: tramos de precio ahora por alumnos')
 
 
 def seed_planes_catalogo():
@@ -554,6 +575,10 @@ def seed_planes_catalogo():
     from sqlalchemy import text
     try:
         if PlanCatalogo.query.first():
+            if 'postgresql' in (db.engine.url.drivername or ''):
+                db.session.execute(text('SELECT pg_advisory_xact_lock(727001)'))
+            _tramos_por_alumnos()
+            db.session.commit()
             return
         # Con varios workers arrancando a la vez, solo uno siembra
         if 'postgresql' in (db.engine.url.drivername or ''):
@@ -566,8 +591,7 @@ def seed_planes_catalogo():
                 nombre=nombre, monto_uf=uf, usuarios_min=desde, usuarios_max=hasta,
                 frecuencia='mensual', dias_prueba=30, activo=True,
                 predeterminado=i == 0,
-                descripcion='Se cuentan docentes y administradores; estudiantes y '
-                            'apoderados no se cobran.'))
+                descripcion=DESCRIPCION_TRAMO))
         db.session.commit()
     except Exception as e:
         db.session.rollback()

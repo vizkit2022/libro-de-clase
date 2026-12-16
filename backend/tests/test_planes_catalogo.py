@@ -54,7 +54,7 @@ def vigente_al_final(client, sa):
 def test_siembra_un_tramo_predeterminado_sin_monto_fijo(client, sa):
     planes = client.get('/api/super-admin/planes', headers=sa).get_json()
     base = [p for p in planes if p['predeterminado']]
-    assert len(base) == 1 and base[0]['nombre'] == '1 a 3 usuarios' and base[0]['monto_uf'] == 0.7
+    assert len(base) == 1 and base[0]['nombre'] == '1 a 100 alumnos' and base[0]['monto_uf'] == 1.3
     assert base[0]['monto'] is None and base[0]['dias_prueba'] == 30 and base[0]['activo'] is True
 
 

@@ -39,22 +39,22 @@ def test_el_sitio_no_deja_marcas_y_sus_datos_son_validos(client):
     assert '{{' not in html
     for bloque in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
         json.loads(bloque)
-    assert '<tr><td>31 a 40</td><td>6 UF</td></tr>' in html
-    assert 'var TRAMOS = [[3, 0.7], [10, 1.3], [20, 2.5], [30, 4.0], [40, 6.0]]' in html
-    assert 'paga 4 UF al mes' in html and 'Más de 40' in html
+    assert '<tr><td>501 a 800</td><td>5,5 UF</td></tr>' in html
+    assert 'var TRAMOS = [[100, 1.3], [200, 2.0], [350, 3.0], [500, 4.0], [800, 5.5]]' in html
+    assert 'un colegio de 180 alumnos paga 2 UF al mes' in html and 'Más de 800' in html
 
 
 def test_editar_cambia_sitio_llms_y_cobro(client, sa):
-    assert guardar(client, sa, [(5, 0.9), (50, 3.25)]).status_code == 200
+    assert guardar(client, sa, [(5, 0.9), (500, 3.25)]).status_code == 200
     html = pagina(client)
     assert '<tr><td>1 a 5</td><td>0,9 UF</td></tr>' in html
-    assert '<tr><td>6 a 50</td><td>3,25 UF</td></tr>' in html
-    assert 'desde 0,9 UF para 1 a 5 usuarios hasta 3,25 UF para 6 a 50' in html
-    assert 'paga 3,25 UF al mes' in html and 'Más de 50' in html and 'Más de 40' not in html
-    assert '6 UF' not in html.split('id="precios"')[1].split('class="precio-pie"')[0]
+    assert '<tr><td>6 a 500</td><td>3,25 UF</td></tr>' in html
+    assert 'desde 0,9 UF para 1 a 5 alumnos hasta 3,25 UF para 6 a 500' in html
+    assert 'paga 3,25 UF al mes' in html and 'Más de 500' in html and 'Más de 800' not in html
+    assert '5,5 UF' not in html.split('id="precios"')[1].split('class="precio-pie"')[0]
 
     llms = client.get('/llms.txt').get_data(as_text=True)
-    assert '1 a 5 usuarios, 0,9 UF; 6 a 50 usuarios, 3,25 UF' in llms and 'más de 50' in llms
+    assert '1 a 5 alumnos, 0,9 UF; 6 a 500 alumnos, 3,25 UF' in llms and 'más de 500' in llms
 
     r = client.post('/api/registro', json={'nombre': 'A', 'apellido': 'B', 'password': 'clave-larga-1',
                                            'email': f't{uuid.uuid4().hex[:8]}@ejemplo.cl'})
@@ -62,7 +62,7 @@ def test_editar_cambia_sitio_llms_y_cobro(client, sa):
                     headers={'Authorization': f"Bearer {r.get_json()['access_token']}"})
     h = {'Authorization': f"Bearer {r.get_json()['access_token']}"}
     plan = client.get('/api/payments/plan', headers=h).get_json()['plan']
-    assert (plan['uf'], plan['monto'], plan['nombre']) == (0.9, 36000, '1 a 5 usuarios')
+    assert (plan['uf'], plan['monto'], plan['nombre']) == (0.9, 36000, '1 a 5 alumnos')
 
 
 def test_quitar_tramos_los_desactiva_y_conserva_un_predeterminado(client, sa, app):

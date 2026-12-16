@@ -84,7 +84,7 @@ function EscalaTramos({ planes, onCambio }) {
     const decimalUf = (t) => Number(String(t).replace(',', '.'));
     for (let i = 0; i < filas.length; i += 1) {
       if (!(hastaDe(filas[i]) >= desdeDe(i))) {
-        setMsg({ tipo: 'peligro', txt: `El tramo que parte en ${desdeDe(i)} debe terminar en ${desdeDe(i)} usuarios o más.` });
+        setMsg({ tipo: 'peligro', txt: `El tramo que parte en ${desdeDe(i)} debe terminar en ${desdeDe(i)} alumnos o más.` });
         return;
       }
       if (!(decimalUf(filas[i].uf) > 0)) {
@@ -112,7 +112,7 @@ function EscalaTramos({ planes, onCambio }) {
       <div className="pl-cab">
         <div>
           <h3>Tramos de precio</h3>
-          <p>Lo que cambies aquí se aplica al sitio público, a la página de plan y a las nuevas suscripciones. Se cuentan docentes y administradores activos.</p>
+          <p>Lo que cambies aquí se aplica al sitio público, a la página de plan y a las nuevas suscripciones. Se cuentan los alumnos con matrícula vigente.</p>
         </div>
       </div>
       {msg && <div className={`ui-aviso ui-aviso-${msg.tipo}`} role={msg.tipo === 'peligro' ? 'alert' : 'status'}>{msg.txt}</div>}
@@ -128,7 +128,7 @@ function EscalaTramos({ planes, onCambio }) {
       <div className="pp-tramos-marco">
         <table className="pp-tramos">
           <thead>
-            <tr><th scope="col">Usuarios desde</th><th scope="col">Hasta</th><th scope="col">UF al mes</th><th scope="col">Pesos hoy</th><th scope="col">UF por usuario (tope)</th><th aria-label="Acciones" /></tr>
+            <tr><th scope="col">Alumnos desde</th><th scope="col">Hasta</th><th scope="col">UF al mes</th><th scope="col">Pesos hoy</th><th scope="col">UF por alumno (tope)</th><th aria-label="Acciones" /></tr>
           </thead>
           <tbody>
             {filas.map((f, i) => {
@@ -137,7 +137,7 @@ function EscalaTramos({ planes, onCambio }) {
               return (
                 <tr key={f.id || `nuevo-${i}`}>
                   <td>{desdeDe(i)}</td>
-                  <td><input aria-label={`Usuarios hasta, tramo ${i + 1}`} type="number" min={desdeDe(i)} step="1" value={f.hasta} onChange={e => cambiar(i, 'hasta', e.target.value)} /></td>
+                  <td><input aria-label={`Alumnos hasta, tramo ${i + 1}`} type="number" min={desdeDe(i)} step="1" value={f.hasta} onChange={e => cambiar(i, 'hasta', e.target.value)} /></td>
                   <td><input aria-label={`UF al mes, tramo ${i + 1}`} type="number" min="0.01" step="0.01" value={f.uf} onChange={e => cambiar(i, 'uf', e.target.value)} /></td>
                   <td>{valorUf && uf > 0 ? clp(uf * valorUf) : '—'}</td>
                   <td>{uf > 0 && hasta > 0 ? decimal(uf / hasta) : '—'}</td>
@@ -235,7 +235,7 @@ function AjusteMensual() {
       {datos && (
         <div className="pp-tramos-marco">
           <table className="pp-tramos">
-            <thead><tr><th scope="col">Colegio</th><th scope="col">Usuarios</th><th scope="col">Paga hoy</th><th scope="col">Pagaría</th><th scope="col">Estado</th><th aria-label="Acciones" /></tr></thead>
+            <thead><tr><th scope="col">Colegio</th><th scope="col">Alumnos</th><th scope="col">Paga hoy</th><th scope="col">Pagaría</th><th scope="col">Estado</th><th aria-label="Acciones" /></tr></thead>
             <tbody>
               {previsto.map(p => (
                 <tr key={`p-${p.school_id}`}>
@@ -524,7 +524,7 @@ function GestionarPrueba({ fila, planes, onClose, onCambio }) {
           <label htmlFor="pp-aplicar">Plan del catálogo</label>
           <select id="pp-aplicar" value={planId} onChange={e => setPlanId(e.target.value)}>
             <option value="">Elige un plan…</option>
-            <option value="auto">Automático según sus usuarios</option>
+            <option value="auto">Automático según sus alumnos</option>
             {activos.map(p => (
               // Un plan sin monto no se puede cobrar: el servidor no deja aplicarlo
               <option key={p.id} value={p.id} disabled={!p.monto && !p.monto_uf}>
@@ -608,7 +608,7 @@ function Pruebas({ planes }) {
                 return (
                   <tr key={f.school_id}>
                     <td><b>{f.nombre}</b><small>{f.admin_email}</small></td>
-                    <td>{f.plan_nombre || '—'}{f.usuarios ? <small> · {f.usuarios} {f.usuarios === 1 ? 'usuario' : 'usuarios'}</small> : null}</td>
+                    <td>{f.plan_nombre || '—'}{f.usuarios ? <small> · {f.usuarios} {f.usuarios === 1 ? 'alumno' : 'alumnos'}</small> : null}</td>
                     <td>{fecha(f.creado)}</td>
                     <td>{fecha(f.trial_ends_at)}</td>
                     <td className="pp-num">{f.dias_restantes ?? '—'}</td>

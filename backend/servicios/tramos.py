@@ -1,23 +1,30 @@
-"""Precio por tramos: el colegio paga según sus docentes y administradores activos.
+"""Precio por tramos: el colegio paga según sus alumnos con matrícula vigente.
 
 Mercado Pago cobra un monto fijo en pesos, así que las UF del tramo se convierten con
 el valor del día. Mientras no haya una suscripción vigente, el tramo y el monto se
 recalculan cada vez que se consulta el plan. Después, la suscripción conserva su monto.
 """
-from models import db, PlanCatalogo, User, ROLES_FACTURABLES
+from models import db, PlanCatalogo, User, Enrollment, Course
 from routes.sitio import valor_uf_hoy
 from servicios import mercadopago as mp
 
 
-def usuarios_facturables(school):
-    """Los datos de ejemplo no cuentan: explorar la plataforma no debe subir el precio."""
+def alumnos_facturables(school):
+    """Alumnos distintos con matrícula activa en el año más reciente del colegio.
+    Los datos de ejemplo no cuentan: explorar la plataforma no debe subir el precio."""
     from routes.autoonboarding import DOMINIO_EJEMPLO
-    return db.session.query(db.func.count(User.id)).filter(
-        User.school_id == school.id,
-        User.role.in_(ROLES_FACTURABLES),
-        User.is_active.is_(True),
-        ~User.email.like(f'%{DOMINIO_EJEMPLO}'),
-    ).scalar() or 0
+    base = db.session.query(Enrollment).join(Course, Enrollment.course_id == Course.id)\
+        .filter(Course.school_id == school.id, Enrollment.status == 'activo')
+    anio = base.with_entities(db.func.max(Enrollment.year)).scalar()
+    q = base.join(User, Enrollment.student_id == User.id)\
+        .filter(User.is_active.is_(True), ~User.email.like(f'%{DOMINIO_EJEMPLO}'))
+    if anio is not None:
+        q = q.filter(Enrollment.year == anio)
+    return q.with_entities(db.func.count(db.distinct(Enrollment.student_id))).scalar() or 0
+
+
+# Nombre anterior: el resto del código pregunta por "usuarios" del tramo
+usuarios_facturables = alumnos_facturables
 
 
 def monto_en_pesos(uf_tramo):

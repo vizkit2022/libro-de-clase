@@ -116,7 +116,7 @@ def _destinatarios(school, sub):
 
 def _avisar(school, sub, ajuste, sube):
     tramo = ajuste.tramo_nombre or 'tu tramo'
-    detalle = (f'{ajuste.usuarios} docentes y administradores activos: {tramo}, '
+    detalle = (f'{ajuste.usuarios} alumnos con matrícula vigente: {tramo}, '
                f'{_uf_texto(ajuste.uf_tramo)} UF al mes, con la UF a {clp(ajuste.uf_valor)}.')
     if sube:
         asunto = f'Cambio en tu suscripción a Recreo Edu desde el {_fecha_texto(ajuste.aplicar_desde)}'

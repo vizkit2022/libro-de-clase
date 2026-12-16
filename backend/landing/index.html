@@ -741,10 +741,10 @@
     },
     {
       "@type": "Question",
-      "name": "¿Cuánto cuesta y qué se cuenta como usuario?",
+      "name": "¿Cuánto cuesta y qué se cuenta?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "El Plan Base se cobra por tramos al mes, {{RESUMEN_TRAMOS}}, y se cuentan solo docentes y administradores. Los estudiantes y apoderados usan la plataforma sin costo adicional, así que un colegio de 600 alumnos con 30 docentes y administradores {{EJEMPLO_30}}. Si el valor no calza con la realidad del establecimiento, está el Plan Especial: conversamos la situación y nos adaptamos."
+        "text": "El Plan Base se cobra por tramos al mes, {{RESUMEN_TRAMOS}}, y se cuentan solo los alumnos con matrícula vigente. Docentes, administradores y apoderados tienen cuenta sin costo adicional, así que un colegio de 180 alumnos {{EJEMPLO_30}}. Si el valor no calza con la realidad del establecimiento, está el Plan Especial: conversamos la situación y nos adaptamos."
       }
     },
     {
@@ -760,7 +760,7 @@
       "name": "¿Hay una opción gratis o más económica para colegios pequeños?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Estudiantes y apoderados usan Recreo Edu sin costo, y no hay cobro de instalación: el valor depende solo de cuántos docentes y administradores tienen cuenta, así que un colegio pequeño paga poco. Para los establecimientos que hoy no pueden costear el Plan Base está el Plan Especial, con valores ajustados a la realidad económica de cada colegio. Ningún colegio debería quedarse fuera por el precio."
+        "text": "Docentes, administradores y apoderados usan Recreo Edu sin costo, y no hay cobro de instalación: el valor depende solo de cuántos alumnos tiene matriculados, así que un colegio pequeño paga poco. Para los establecimientos que hoy no pueden costear el Plan Base está el Plan Especial, con valores ajustados a la realidad económica de cada colegio. Ningún colegio debería quedarse fuera por el precio."
       }
     },
     {
@@ -1388,8 +1388,8 @@
   <div class="env">
     <div class="cab rev">
       <p class="et">Planes</p>
-      <h2>Pagas según tu equipo, no por cada alumno</h2>
-      <p>El valor depende del tramo de docentes y administradores con cuenta. Estudiantes
+      <h2>Pagas según el tamaño de tu colegio</h2>
+      <p>El valor depende del tramo de alumnos matriculados. Docentes, administradores
          y apoderados usan la plataforma sin costo adicional.</p>
     </div>
     <div class="planes rev-g">
@@ -1402,17 +1402,17 @@
           <span>desde, según<br>tu tramo, al mes</span>
         </div>
         <table class="tramos">
-          <thead><tr><th scope="col">Usuarios</th><th scope="col">Al mes</th></tr></thead>
+          <thead><tr><th scope="col">Alumnos</th><th scope="col">Al mes</th></tr></thead>
           <tbody>
 {{FILAS_TRAMOS}}
           </tbody>
         </table>
-        <p class="plan-n">Se cuentan docentes y administradores con cuenta activa.
-           Estudiantes y apoderados no pagan. Con más de {{TOPE}} usuarios, conversamos un
+        <p class="plan-n">Se cuentan los alumnos con matrícula vigente. Docentes,
+           administradores y apoderados no pagan. Con más de {{TOPE}} alumnos, conversamos un
            Plan Especial.</p>
         <ul class="lista">
           <li><svg width="19" height="19"><use href="#tic"/></svg>Los diez módulos incluidos</li>
-          <li><svg width="19" height="19"><use href="#tic"/></svg>Usuarios ilimitados para estudiantes y apoderados</li>
+          <li><svg width="19" height="19"><use href="#tic"/></svg>Cuentas ilimitadas para docentes, administradores y apoderados</li>
           <li><svg width="19" height="19"><use href="#tic"/></svg>Informes en Word y PDF con el logo del colegio</li>
           <li><svg width="19" height="19"><use href="#tic"/></svg>Acompañamiento en la carga inicial de datos</li>
           <li><svg width="19" height="19"><use href="#tic"/></svg>Actualizaciones y soporte incluidos</li>
@@ -1423,11 +1423,11 @@
         <div class="calc">
           <p class="calc-t">Calcula lo que pagaría tu colegio</p>
           <label class="calc-lab" for="calcN">
-            <span>Docentes y administradores con cuenta</span>
+            <span>Alumnos matriculados</span>
             <strong id="calcNum">{{INICIO_CALCULADORA}}</strong>
           </label>
           <input type="range" id="calcN" min="1" max="{{MAX_CALCULADORA}}" step="1" value="{{INICIO_CALCULADORA}}"
-                 aria-label="Cantidad de docentes y administradores con cuenta">
+                 aria-label="Cantidad de alumnos matriculados">
           <div class="calc-escala"><span>1</span><span>Más de {{TOPE}}</span></div>
           <p class="calc-tot">
             <span>Al mes</span>
@@ -1440,7 +1440,7 @@
       <div class="plan plan-esp">
         <span class="plan-tag">A medida</span>
         <h3>Plan Especial</h3>
-        <p class="plan-d">Para colegios con más de {{TOPE}} usuarios o necesidades específicas, y también para
+        <p class="plan-d">Para colegios con más de {{TOPE}} alumnos o necesidades específicas, y también para
            establecimientos que hoy no pueden costear el plan base.</p>
         <div class="precio">
           <strong>Conversemos</strong>
@@ -1514,8 +1514,8 @@
         <div class="resp"><p>La matrícula se carga desde Excel o CSV con una plantilla que incluye los cursos reales de tu colegio. Antes de guardar nada ves una vista previa fila por fila: cuáles son alumnos nuevos, cuáles cambian de curso y cuáles tienen un problema que corregir.</p><p>Los cursos, asignaturas y docentes también se cargan en la puesta en marcha. Te acompañamos en ese proceso.</p></div>
       </details>
       <details class="faq">
-        <summary>¿Cuánto cuesta y qué se cuenta como usuario?</summary>
-        <div class="resp"><p>El Plan Base se cobra por tramos al mes, {{RESUMEN_TRAMOS}}, y se cuentan solo docentes y administradores. Los estudiantes y apoderados usan la plataforma sin costo adicional, así que un colegio de 600 alumnos con 30 docentes y administradores {{EJEMPLO_30}}.</p><p>Si el valor no calza con la realidad del establecimiento, está el Plan Especial: conversamos la situación y nos adaptamos.</p></div>
+        <summary>¿Cuánto cuesta y qué se cuenta?</summary>
+        <div class="resp"><p>El Plan Base se cobra por tramos al mes, {{RESUMEN_TRAMOS}}, y se cuentan solo los alumnos con matrícula vigente. Docentes, administradores y apoderados tienen cuenta sin costo adicional, así que un colegio de 180 alumnos {{EJEMPLO_30}}.</p><p>Si el valor no calza con la realidad del establecimiento, está el Plan Especial: conversamos la situación y nos adaptamos.</p></div>
       </details>
       <details class="faq">
         <summary>¿Puedo probar Recreo Edu antes de pagar?</summary>
@@ -1523,7 +1523,7 @@
       </details>
       <details class="faq">
         <summary>¿Hay una opción gratis o más económica para colegios pequeños?</summary>
-        <div class="resp"><p>Estudiantes y apoderados usan Recreo Edu sin costo, y no hay cobro de instalación: el valor depende solo de cuántos docentes y administradores tienen cuenta, así que un colegio pequeño paga poco.</p><p>Para los establecimientos que hoy no pueden costear el Plan Base está el Plan Especial, con valores ajustados a la realidad económica de cada colegio. Ningún colegio debería quedarse fuera por el precio.</p></div>
+        <div class="resp"><p>Docentes, administradores y apoderados usan Recreo Edu sin costo, y no hay cobro de instalación: el valor depende solo de cuántos alumnos tiene matriculados, así que un colegio pequeño paga poco.</p><p>Para los establecimientos que hoy no pueden costear el Plan Base está el Plan Especial, con valores ajustados a la realidad económica de cada colegio. Ningún colegio debería quedarse fuera por el precio.</p></div>
       </details>
       <details class="faq">
         <summary>¿Hay que instalar algo en el colegio?</summary>

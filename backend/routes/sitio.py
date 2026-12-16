@@ -38,7 +38,7 @@ def _rango(t):
 
 def _resumen_tramos(tramos):
     primero, ultimo = tramos[0], tramos[-1]
-    texto = f'desde {_uf(primero.monto_uf)} para {_rango(primero)} usuarios'
+    texto = f'desde {_uf(primero.monto_uf)} para {_rango(primero)} alumnos'
     if len(tramos) > 1:
         texto += f' hasta {_uf(ultimo.monto_uf)} para {_rango(ultimo)}'
     return texto
@@ -49,25 +49,25 @@ def _con_tramos(html):
     los lean los buscadores. El catálogo de planes es la única fuente de los valores."""
     tramos = PlanCatalogo.tramos_activos()
     tope = tramos[-1].usuarios_max if tramos else 0
-    inicio = min(20, tope) or 1
+    inicio = min(180, tope) or 1
 
     def uf_de(n):
         return next((t.monto_uf for t in tramos if t.usuarios_min <= n <= t.usuarios_max), None)
 
-    ejemplo = uf_de(30)
+    ejemplo = uf_de(180)
     uf_inicial = uf_de(inicio)
     ofertas = ''.join(
-        json.dumps({'@type': 'Offer', 'name': f'Plan Base, {_rango(t)} usuarios',
+        json.dumps({'@type': 'Offer', 'name': f'Plan Base, {_rango(t)} alumnos',
                     'price': ('%.2f' % t.monto_uf).rstrip('0').rstrip('.'), 'priceCurrency': 'CLF',
-                    'description': f'{_uf(t.monto_uf)} al mes para colegios con {_rango(t)} docentes '
-                                   'y administradores. Estudiantes y apoderados no se cobran.',
+                    'description': f'{_uf(t.monto_uf)} al mes para colegios con {_rango(t)} alumnos '
+                                   'matriculados. Docentes, administradores y apoderados no se cobran.',
                     'availability': 'https://schema.org/InStock'}, ensure_ascii=False) + ',\n'
         for t in tramos)
     valores = {
         'OFERTAS_TRAMOS': ofertas.rstrip('\n'),
         'FILAS_TRAMOS': '\n'.join(f'            <tr><td>{_rango(t)}</td><td>{_uf(t.monto_uf)}</td></tr>'
                                   for t in tramos),
-        'RESUMEN_TRAMOS': _resumen_tramos(tramos) if tramos else 'según la cantidad de usuarios',
+        'RESUMEN_TRAMOS': _resumen_tramos(tramos) if tramos else 'según la cantidad de alumnos',
         'EJEMPLO_30': f'paga {_uf(ejemplo)} al mes' if ejemplo else 'conversa un Plan Especial',
         'PRECIO_DESDE': _uf(tramos[0].monto_uf) if tramos else 'Conversemos',
         'TOPE': str(tope),
@@ -332,9 +332,9 @@ escolar de colegios chilenos.
 
 ## Planes
 
-- **Plan Base**, por tramos al mes: {{TRAMOS_TEXTO}}. Se cuentan docentes y
-  administradores; estudiantes y apoderados no se cobran.
-- **Plan Especial**: para colegios con más de {{TOPE}} usuarios, con necesidades específicas y para
+- **Plan Base**, por tramos al mes: {{TRAMOS_TEXTO}}. Se cuentan los alumnos
+  matriculados; docentes, administradores y apoderados no se cobran.
+- **Plan Especial**: para colegios con más de {{TOPE}} alumnos, con necesidades específicas y para
   establecimientos que no pueden costear el plan base.
 
 ## Qué lo distingue
@@ -345,6 +345,6 @@ que el establecimiento ya entrega, sin rehacerlos a mano.
 '''
     tramos = PlanCatalogo.tramos_activos()
     cuerpo = cuerpo.replace('{{TRAMOS_TEXTO}}', '; '.join(
-        f'{_rango(t)} usuarios, {_uf(t.monto_uf)}' for t in tramos))
+        f'{_rango(t)} alumnos, {_uf(t.monto_uf)}' for t in tramos))
     cuerpo = cuerpo.replace('{{TOPE}}', str(tramos[-1].usuarios_max if tramos else 0))
     return Response(cuerpo, mimetype='text/plain; charset=utf-8')

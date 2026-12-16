@@ -122,7 +122,7 @@ describe('Tramos de precio', () => {
     axios.put.mockResolvedValue({ data: {} });
   });
 
-  test('muestra pesos y UF por usuario, y guarda la escala completa', async () => {
+  test('muestra pesos y UF por alumno, y guarda la escala completa', async () => {
     montar();
     const uf = await screen.findByLabelText('UF al mes, tramo 2');
     expect(await screen.findByText('$52.000')).toBeTruthy();
@@ -130,7 +130,7 @@ describe('Tramos de precio', () => {
     expect(screen.getByText('Más de 10')).toBeTruthy();
 
     fireEvent.change(uf, { target: { value: '1.5' } });
-    fireEvent.change(screen.getByLabelText('Usuarios hasta, tramo 1'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Alumnos hasta, tramo 1'), { target: { value: '5' } });
     expect(within(screen.getAllByRole('row')[2]).getByText('6')).toBeTruthy();   // el siguiente parte donde termina este
     fireEvent.click(screen.getByRole('button', { name: 'Guardar tramos' }));
     await waitFor(() => expect(axios.put).toHaveBeenCalledWith('/api/super-admin/tramos', {

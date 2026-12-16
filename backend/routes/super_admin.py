@@ -549,7 +549,7 @@ def _leer_plan(d, plan=None):
             if valor in (None, ''):
                 campos[campo] = None
             elif isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
-                return None, 'La cantidad de usuarios debe ser un número entero mayor que cero'
+                return None, 'La cantidad de alumnos debe ser un número entero mayor que cero'
             else:
                 campos[campo] = valor
     if 'frecuencia' in d:
@@ -580,13 +580,13 @@ def _problema_de_tramo(campos, plan=None):
     if uf is None and desde is None and hasta is None:
         return None
     if uf is None or desde is None or hasta is None:
-        return 'Un tramo necesita su valor en UF y los usuarios desde y hasta'
+        return 'Un tramo necesita su valor en UF y los alumnos desde y hasta'
     if valor('monto'):
         return 'Un plan tiene un monto en pesos o un valor en UF, no ambos'
     if valor('frecuencia', 'mensual') != 'mensual':
         return 'Los tramos en UF se cobran mensualmente'
     if desde > hasta:
-        return 'Los usuarios "desde" no pueden superar a los usuarios "hasta"'
+        return 'Los alumnos "desde" no pueden superar a los alumnos "hasta"'
     if valor('activo', True):
         otros = PlanCatalogo.query.filter(PlanCatalogo.activo.is_(True),
                                           PlanCatalogo.monto_uf.isnot(None),
@@ -596,7 +596,7 @@ def _problema_de_tramo(campos, plan=None):
             otros = otros.filter(PlanCatalogo.id != plan.id)
         pisado = otros.first()
         if pisado:
-            return f'Ese rango de usuarios se superpone con {pisado.nombre}'
+            return f'Ese rango de alumnos se superpone con {pisado.nombre}'
     return None
 
 
@@ -685,10 +685,10 @@ def guardar_tramos():
         fila = fila if isinstance(fila, dict) else {}
         hasta, uf = fila.get('usuarios_hasta'), fila.get('monto_uf')
         if isinstance(hasta, bool) or not isinstance(hasta, int) or hasta < desde:
-            return jsonify({'error': f'El tramo que parte en {desde} usuarios debe terminar '
+            return jsonify({'error': f'El tramo que parte en {desde} alumnos debe terminar '
                                      f'en {desde} o más'}), 400
         if isinstance(uf, bool) or not isinstance(uf, (int, float)) or not 0 < uf <= 1000:
-            return jsonify({'error': f'El tramo que parte en {desde} usuarios necesita un '
+            return jsonify({'error': f'El tramo que parte en {desde} alumnos necesita un '
                                      'valor en UF mayor que cero'}), 400
         escala.append((fila.get('id'), desde, hasta, round(float(uf), 2)))
         desde = hasta + 1
@@ -708,8 +708,8 @@ def guardar_tramos():
                                 descripcion='Se cuentan docentes y administradores; estudiantes '
                                             'y apoderados no se cobran.')
             db.session.add(plan)
-        plan.nombre = '1 usuario' if inicio == fin == 1 else (
-            f'{inicio} usuarios' if inicio == fin else f'{inicio} a {fin} usuarios')
+        plan.nombre = '1 alumno' if inicio == fin == 1 else (
+            f'{inicio} alumnos' if inicio == fin else f'{inicio} a {fin} alumnos')
         plan.usuarios_min, plan.usuarios_max, plan.monto_uf = inicio, fin, uf
         plan.dias_prueba = dias
         usados.append(plan)
