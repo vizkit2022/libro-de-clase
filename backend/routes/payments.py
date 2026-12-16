@@ -6,6 +6,9 @@
                 POST /api/payments/plan/suscribir         link de suscripción
                 POST /api/payments/plan/verificar         al volver de Mercado Pago
   Mercado Pago  POST /api/payments/mp-webhook             avisos de suscripción y cobros
+  Khipu (PAC)   POST /api/payments/plan/suscribir {proveedor: 'khipu'}  mandato bancario
+                POST /api/payments/khipu/webhook/suscripcion|cobro|cobro-error
+  Super admin   POST /api/payments/schools/<id>/khipu/cobrar   cobra ahora el período
 """
 import logging
 from datetime import date, datetime, timedelta
@@ -16,6 +19,7 @@ from flask_jwt_extended import jwt_required, get_jwt
 
 from models import db, School, Subscription, SubscriptionPayment, User
 from servicios import mercadopago as mp
+from servicios import khipu
 
 logger = logging.getLogger(__name__)
 payments_bp = Blueprint('payments', __name__)
@@ -82,6 +86,7 @@ def plan_payload(school, para_super_admin=False):
         'suscripcion': sub.to_dict() if sub else None,
         'pagos': [p.to_dict() for p in pagos],
         'mp_configurado': mp.configurado(),
+        'khipu_configurado': khipu.configurado(),
         'vigente_hasta': (school.subscription_expires_at.isoformat()
                           if school.subscription_expires_at else None),
     }
@@ -166,6 +171,22 @@ def suscribir():
                                  'para este plan.', 'codigo': 'contrato_pendiente'}), 409
     if mp.suscripcion_vigente(school):
         return jsonify({'error': 'El colegio ya tiene una suscripción activa'}), 409
+    data = request.get_json(silent=True) or {}
+    if data.get('proveedor') == 'khipu':
+        email = (data.get('email') or '').strip()
+        if not email:
+            from flask_jwt_extended import get_jwt_identity
+            u = db.session.get(User, int(get_jwt_identity())) if get_jwt_identity() else None
+            email = u.email if u else ''
+        if '@' not in email:
+            return jsonify({'error': 'Indica un correo para el mandato'}), 400
+        try:
+            url = khipu.suscribir_colegio(school, email)
+        except khipu.KhipuError as e:
+            db.session.rollback()
+            return jsonify({'error': str(e)}), (e.status if e.status in (400, 503) else 502)
+        db.session.commit()
+        return jsonify({'init_point': url, 'proveedor': 'khipu'}), 200
     try:
         url = mp.sincronizar_plan(school)
     except mp.MercadoPagoError as e:
@@ -180,6 +201,17 @@ def verificar():
     """Al volver del checkout: registra la suscripción sin esperar el webhook."""
     school = School.query.get_or_404(get_jwt()['school_id'])
     pid = ((request.get_json(silent=True) or {}).get('preapproval_id') or '').strip()
+    pendientes = Subscription.query.filter(Subscription.school_id == school.id,
+                                           Subscription.proveedor == 'khipu',
+                                           Subscription.status.in_(('pending', 'authorized', 'paused'))).all()
+    for sub in pendientes:
+        try:
+            khipu.sincronizar_suscripcion(sub)
+        except khipu.KhipuError as e:
+            logger.warning('Khipu verificar %s: %s', sub.khipu_subscription_id, e)
+    db.session.commit()
+    if pendientes and not pid:
+        return jsonify(plan_payload(school)), 200
     try:
         if pid:
             sub = mp.procesar_preapproval(pid)
@@ -334,7 +366,13 @@ def refrescar_plan(school_id):
 @require_super_admin
 def cancel_subscription(sub_id):
     sub = Subscription.query.get_or_404(sub_id)
-    if mp.configurado() and sub.mp_subscription_id and not sub.mp_subscription_id.startswith('SIM-'):
+    if sub.proveedor == 'khipu' and sub.khipu_subscription_id:
+        try:
+            khipu.cancelar_suscripcion(sub.khipu_subscription_id)
+        except khipu.KhipuError as e:
+            if e.status != 404:
+                return jsonify({'error': str(e)}), 502
+    elif mp.configurado() and sub.mp_subscription_id and not sub.mp_subscription_id.startswith('SIM-'):
         try:
             mp._request('PUT', f'/preapproval/{sub.mp_subscription_id}', {'status': 'cancelled'})
         except mp.MercadoPagoError as e:
@@ -418,4 +456,86 @@ def mp_webhook():
         logger.error('Webhook MP %s %s: %s', tipo, data_id, e)
         # 404: el recurso no existe (p. ej. la simulación del panel de Mercado Pago)
         return jsonify({'error': str(e)}), (200 if e.status == 404 else 500)
+    return jsonify({'status': 'ok'}), 200
+
+
+# ── Khipu: pagos automáticos (PAC) ───────────────────────────────────────────
+
+@payments_bp.route('/schools/<int:school_id>/khipu/cobrar', methods=['POST'])
+@require_super_admin
+def khipu_cobrar_ahora(school_id):
+    """Fuerza el cobro del período (p. ej. reintentar tras un rechazo: body {reintentar: true})."""
+    school = School.query.get_or_404(school_id)
+    sub = Subscription.query.filter_by(school_id=school.id, proveedor='khipu', status='authorized')\
+        .order_by(Subscription.created_at.desc()).first()
+    if not sub:
+        return jsonify({'error': 'El colegio no tiene un mandato Khipu activo'}), 400
+    if (request.get_json(silent=True) or {}).get('reintentar'):
+        tx = f'kolevia-{school.id}-{khipu._periodo(school, datetime.utcnow())}'
+        viejo = SubscriptionPayment.query.filter_by(khipu_transaction_id=tx).first()
+        if viejo and viejo.payment_status == 'rejected':
+            viejo.khipu_transaction_id = f'{tx}-r{viejo.id}'
+            db.session.commit()
+    pago = khipu.cobrar_colegio(school, sub)
+    if not pago:
+        return jsonify({'error': 'No hay cobro pendiente para este período'}), 409
+    return jsonify({'pago': pago.to_dict(), 'plan': plan_payload(school, True)}), 200
+
+
+def _khipu_payload():
+    return request.get_json(silent=True) or request.form.to_dict() or {}
+
+
+@payments_bp.route('/khipu/webhook/suscripcion', methods=['POST'])
+def khipu_webhook_suscripcion():
+    """Sin firma: solo se usa el id para volver a consultar a Khipu."""
+    sid = _khipu_payload().get('subscription_id')
+    sub = Subscription.query.filter_by(khipu_subscription_id=sid).first() if sid else None
+    if not sub:
+        logger.warning('Khipu: aviso de suscripción desconocida %s', sid)
+        return jsonify({'status': 'ignorado'}), 200
+    try:
+        khipu.sincronizar_suscripcion(sub)
+        db.session.commit()
+    except khipu.KhipuError as e:
+        db.session.rollback()
+        logger.error('Khipu webhook suscripción %s: %s', sid, e)
+        return jsonify({'error': str(e)}), 500
+    return jsonify({'status': 'ok'}), 200
+
+
+@payments_bp.route('/khipu/webhook/cobro', methods=['POST'])
+def khipu_webhook_cobro():
+    """Cobro conciliado. Se acepta solo si payment_id y transaction_id calzan
+    con un cobro que Kolevia creó."""
+    if khipu.firma_valida(request.headers.get('x-khipu-signature'), request.get_data()) is False:
+        logger.warning('Khipu: aviso de cobro con firma inválida')
+        return jsonify({'error': 'Firma inválida'}), 401
+    d = _khipu_payload()
+    pid, tx = d.get('payment_id'), d.get('transaction_id')
+    if d.get('notification_token') and not (pid and tx):
+        # Formato clásico (URL configurada en el panel de Khipu): se consulta el pago
+        try:
+            p = khipu.pago_por_token(d['notification_token'])
+        except khipu.KhipuError as e:
+            logger.error('Khipu: no se pudo leer el pago del token: %s', e)
+            return jsonify({'error': str(e)}), 500
+        if p.get('status') != 'done':
+            return jsonify({'status': 'ignorado'}), 200
+        pid, tx = p.get('payment_id'), p.get('transaction_id')
+        if not str(tx or '').startswith('kolevia-'):
+            khipu.avisar('Pago recibido fuera del plan', {k: p.get(k) for k in
+                         ('payment_id', 'transaction_id', 'subject', 'amount', 'payer_email')})
+            return jsonify({'status': 'ok'}), 200
+    if not pid or not tx:
+        return jsonify({'error': 'Faltan payment_id o transaction_id'}), 400
+    khipu.registrar_resultado_cobro(pid, tx, aprobado=True)
+    return jsonify({'status': 'ok'}), 200
+
+
+@payments_bp.route('/khipu/webhook/cobro-error', methods=['POST'])
+def khipu_webhook_cobro_error():
+    d = _khipu_payload()
+    khipu.registrar_resultado_cobro(d.get('payment_id'), d.get('transaction_id'),
+                                    aprobado=False, detalle=d.get('error_message'))
     return jsonify({'status': 'ok'}), 200

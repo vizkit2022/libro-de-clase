@@ -54,15 +54,21 @@ export default function PlanPage() {
     // Al volver del checkout, Mercado Pago agrega ?preapproval_id=... a la URL
     const params = new URLSearchParams(window.location.search);
     const pid = params.get('preapproval_id');
-    const pedir = pid
+    const khipu = params.get('khipu');   // Khipu vuelve con ?khipu=ok|cancelado
+    const pedir = pid || khipu === 'ok'
       ? axios.post('/api/payments/plan/verificar', { preapproval_id: pid })
       : axios.get('/api/payments/plan');
     pedir.then(r => {
       setDatos(r.data);
-      if (pid) {
+      if (khipu === 'cancelado') {
+        setAviso('No se completó la firma del mandato en tu banco. Puedes intentarlo de nuevo.');
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+      if (pid || khipu === 'ok') {
+        const via = khipu ? 'Tu banco' : 'Mercado Pago';
         setAviso(r.data.suscripcion?.status === 'authorized'
           ? '¡Listo! La suscripción quedó activa. El primer cobro llegará al terminar la prueba.'
-          : 'Recibimos tu suscripción. Mercado Pago puede tardar unos minutos en confirmarla.');
+          : `Recibimos tu suscripción. ${via} puede tardar unos minutos en confirmarla.`);
         window.history.replaceState({}, '', window.location.pathname);
         // La franja de prueba del marco debe enterarse de la suscripción
         refrescarSesion?.();
@@ -89,14 +95,14 @@ export default function PlanPage() {
     setAceptando(false);
   };
 
-  const suscribir = async () => {
-    setYendo(true);
+  const suscribir = async (proveedor = 'mp') => {
+    setYendo(proveedor);
     setError('');
     try {
-      const r = await axios.post('/api/payments/plan/suscribir');
+      const r = await axios.post('/api/payments/plan/suscribir', { proveedor });
       window.location.href = r.data.init_point;
     } catch (e) {
-      setError(msgError(e, 'No se pudo abrir Mercado Pago'));
+      setError(msgError(e, proveedor === 'khipu' ? 'No se pudo abrir Khipu' : 'No se pudo abrir Mercado Pago'));
       setYendo(false);
     }
   };
@@ -111,7 +117,8 @@ export default function PlanPage() {
 
   const { plan, estado, suscripcion: sub, tramo, ajuste } = datos;
   const porPeriodo = plan.frecuencia === 'anual' ? 'al año' : 'al mes';
-  const puedeSuscribir = esAdmin && datos.mp_configurado && plan.monto
+  const pagoEnLinea = datos.mp_configurado || datos.khipu_configurado;
+  const puedeSuscribir = esAdmin && pagoEnLinea && plan.monto
     && ['prueba', 'vencido', 'pausado'].includes(estado) && sub?.status !== 'authorized';
   const pideAcuerdo = puedeSuscribir && contrato && !contrato.aceptado;
   const suscribible = puedeSuscribir && contrato?.aceptado;
@@ -188,8 +195,9 @@ export default function PlanPage() {
           )}
           {estado === 'pago_pendiente' && (
             <div className="ui-aviso ui-aviso-alerta">
-              El último cobro fue rechazado y Mercado Pago lo está reintentando. Revisa el medio de
-              pago en tu cuenta de Mercado Pago.
+              {sub?.proveedor === 'khipu'
+                ? 'El último cobro a tu cuenta bancaria fue rechazado. Revisa que tenga saldo y el mandato siga vigente; escríbenos para reintentarlo.'
+                : 'El último cobro fue rechazado y Mercado Pago lo está reintentando. Revisa el medio de pago en tu cuenta de Mercado Pago.'}
             </div>
           )}
 
@@ -238,14 +246,26 @@ export default function PlanPage() {
           {suscribible && (
             <div className="pl-acciones">
               <p className="pl-nota">
-                Registras tu tarjeta en Mercado Pago y {plan.dias_prueba
-                  ? `el primer cobro llega cuando termina la prueba (${fecha(plan.trial_ends_at)}).`
-                  : 'se cobra el primer período al suscribirte.'}
+                {datos.mp_configurado && datos.khipu_configurado
+                  ? 'Elige cómo pagar: con tarjeta en Mercado Pago, o con cargo automático a la cuenta del colegio (Khipu, firmas un mandato en tu banco). '
+                  : datos.khipu_configurado
+                    ? 'Firmas un mandato de cargo automático en el banco del colegio con Khipu. '
+                    : 'Registras tu tarjeta en Mercado Pago. '}
+                {plan.dias_prueba
+                  ? `El primer cobro llega cuando termina la prueba (${fecha(plan.trial_ends_at)}).`
+                  : 'Se cobra el primer período al suscribirte.'}
                 {plan.uf && ' El monto en pesos se fija con la UF del día en que te suscribes.'}
               </p>
-              <button type="button" className="ui-btn ui-btn-pri pl-btn-mp" onClick={suscribir} disabled={yendo}>
-                {yendo ? 'Abriendo Mercado Pago…' : 'Suscribirme con Mercado Pago'}
-              </button>
+              {datos.mp_configurado && (
+                <button type="button" className="ui-btn ui-btn-pri pl-btn-mp" onClick={() => suscribir('mp')} disabled={!!yendo}>
+                  {yendo === 'mp' ? 'Abriendo Mercado Pago…' : 'Suscribirme con Mercado Pago'}
+                </button>
+              )}
+              {datos.khipu_configurado && (
+                <button type="button" className="ui-btn ui-btn-pri pl-btn-khipu" onClick={() => suscribir('khipu')} disabled={!!yendo}>
+                  {yendo === 'khipu' ? 'Abriendo Khipu…' : 'Pago automático con Khipu'}
+                </button>
+              )}
             </div>
           )}
           {!esAdmin && ['prueba', 'vencido'].includes(estado) && (
@@ -254,7 +274,7 @@ export default function PlanPage() {
           {esAdmin && !plan.monto && (
             <p className="pl-nota">Tu plan aún no tiene un valor definido. Escríbenos y lo dejamos listo para suscribirte.</p>
           )}
-          {esAdmin && !datos.mp_configurado && (
+          {esAdmin && !pagoEnLinea && (
             <p className="pl-nota">El pago en línea aún no está habilitado. Escríbenos para activarlo.</p>
           )}
         </div>

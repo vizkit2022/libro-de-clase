@@ -557,6 +557,9 @@ class Subscription(db.Model):
     mp_subscription_id = db.Column(db.String(200))   # preapproval id
     mp_payment_id = db.Column(db.String(200))          # pago individual
     mp_payer_email = db.Column(db.String(200))
+    # Medio de cobro: mp (Mercado Pago) | khipu (Pagos Automáticos PAC)
+    proveedor = db.Column(db.String(20), default='mp')
+    khipu_subscription_id = db.Column(db.String(255), index=True)
     # Fechas
     start_date = db.Column(db.DateTime, nullable=True)
     next_payment_date = db.Column(db.DateTime, nullable=True)
@@ -575,6 +578,7 @@ class Subscription(db.Model):
             'status': self.status,
             'mp_subscription_id': self.mp_subscription_id,
             'mp_payer_email': self.mp_payer_email,
+            'proveedor': self.proveedor or 'mp',
             'start_date': self.start_date.isoformat() if self.start_date else None,
             'next_payment_date': self.next_payment_date.isoformat() if self.next_payment_date else None,
             'end_date': self.end_date.isoformat() if self.end_date else None,
@@ -590,6 +594,8 @@ class SubscriptionPayment(db.Model):
     subscription_id = db.Column(db.Integer, db.ForeignKey('subscriptions.id'))
     mp_authorized_payment_id = db.Column(db.String(64), unique=True)
     mp_payment_id = db.Column(db.String(64))
+    khipu_payment_id = db.Column(db.String(64), index=True)
+    khipu_transaction_id = db.Column(db.String(255), unique=True)
     amount = db.Column(db.Float)
     currency = db.Column(db.String(10), default='CLP')
     # scheduled | processed | recycling | cancelled (cobro) + approved | rejected... (pago)

@@ -116,6 +116,9 @@ def create_app():
     from servicios.ajuste_suscripciones import instalar as instalar_ajuste
     instalar_ajuste(app)
 
+    from servicios.khipu import instalar as instalar_cobros_khipu
+    instalar_cobros_khipu(app)
+
     # ── Serve React (SPA catch-all) ───────────────────────────────────────────
     @app.route('/', defaults={'path': ''})
     @app.route('/<path:path>')
@@ -439,6 +442,10 @@ def run_migrations():
             ('users',   'email_verificado',       'BOOLEAN DEFAULT FALSE'),
             ('users',   'google_sub',             'VARCHAR(255)'),
             ('users',   'origen_registro',        'VARCHAR(20)'),
+            ('subscriptions', 'proveedor',              "VARCHAR(20) DEFAULT 'mp'"),
+            ('subscriptions', 'khipu_subscription_id',  'VARCHAR(255)'),
+            ('subscription_payments', 'khipu_payment_id',     'VARCHAR(64)'),
+            ('subscription_payments', 'khipu_transaction_id', 'VARCHAR(255)'),
         ]:
             try:
                 conn.execute(text(
