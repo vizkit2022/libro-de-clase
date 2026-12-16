@@ -65,6 +65,18 @@ export default function PlanColegio({ schoolId, onCambio }) {
     } catch (e) { setMsg({ tipo: 'peligro', txt: msgError(e) }); }
   };
 
+  const linkKhipu = async () => {
+    const email = window.prompt('Correo de quien paga (el mandato Khipu queda a su nombre):');
+    if (!email) return;
+    setMsg(null);
+    try {
+      const r = await axios.post(`/api/payments/schools/${schoolId}/khipu/link`, { email: email.trim() });
+      setDatos(r.data.plan);
+      navigator.clipboard?.writeText(r.data.link);
+      setMsg({ tipo: 'info', txt: `Link Khipu copiado: ${r.data.link}. El colegio firma el mandato en su banco con ese link.` });
+    } catch (e) { setMsg({ tipo: 'peligro', txt: msgError(e, 'No se pudo crear el link de Khipu') }); }
+  };
+
   const cobrarKhipu = async (reintentar) => {
     if (!window.confirm(reintentar
       ? 'Se volverá a intentar el cobro de este período en la cuenta del colegio. ¿Continuar?'
@@ -151,7 +163,10 @@ export default function PlanColegio({ schoolId, onCambio }) {
 
       <div className="pl-acciones">
         {datos.init_point && (
-          <button type="button" className="ui-btn" onClick={copiar}>Copiar link de suscripción</button>
+          <button type="button" className="ui-btn" onClick={copiar}>Copiar link Mercado Pago</button>
+        )}
+        {datos.khipu_configurado && datos.plan.monto && !['authorized', 'paused'].includes(sub?.status) && (
+          <button type="button" className="ui-btn" onClick={linkKhipu}>Copiar link Khipu</button>
         )}
         {(datos.mp_plan_id || esKhipu) && (
           <button type="button" className="ui-btn" onClick={refrescar}>

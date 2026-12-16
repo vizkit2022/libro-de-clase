@@ -491,6 +491,28 @@ def khipu_cobrar_ahora(school_id):
     return jsonify({'pago': pago.to_dict(), 'plan': plan_payload(school, True)}), 200
 
 
+@payments_bp.route('/schools/<int:school_id>/khipu/link', methods=['POST'])
+@require_super_admin
+def khipu_link(school_id):
+    """Crea el mandato Khipu del colegio y devuelve el link para enviárselo.
+    Body: {email} de quien paga."""
+    school = School.query.get_or_404(school_id)
+    email = ((request.get_json(silent=True) or {}).get('email') or '').strip()
+    if '@' not in email:
+        return jsonify({'error': 'Indica el correo de quien paga'}), 400
+    if not school.plan_monto:
+        return jsonify({'error': 'El colegio no tiene un plan con monto'}), 400
+    if mp.suscripcion_vigente(school):
+        return jsonify({'error': 'El colegio ya tiene una suscripción activa'}), 409
+    try:
+        url = khipu.suscribir_colegio(school, email)
+    except khipu.KhipuError as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), (e.status if e.status in (400, 503) else 502)
+    db.session.commit()
+    return jsonify({'link': url, 'plan': plan_payload(school, True)}), 200
+
+
 def _khipu_payload():
     return request.get_json(silent=True) or request.form.to_dict() or {}
 

@@ -179,3 +179,12 @@ def test_aviso_clasico_con_token(client, app, colegio, falso, monkeypatch):
     assert r.status_code == 200
     with app.app_context():
         assert SubscriptionPayment.query.filter_by(khipu_payment_id='pX').first().payment_status == 'approved'
+
+
+def test_super_admin_genera_link_khipu(client, colegio, falso):
+    sa = login(client, 'superadmin@sistema.cl', 'super123')
+    ruta = f'/api/payments/schools/{colegio}/khipu/link'
+    assert client.post(ruta, headers=sa, json={}).status_code == 400
+    r = client.post(ruta, headers=sa, json={'email': 'paga@colegio.cl'})
+    assert r.status_code == 200 and r.get_json()['link'].startswith('https://khipu.com/')
+    assert r.get_json()['plan']['suscripcion']['proveedor'] == 'khipu'
