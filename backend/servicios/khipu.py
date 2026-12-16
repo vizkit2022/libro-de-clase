@@ -56,7 +56,8 @@ def _request(metodo, ruta, cuerpo=None):
         raise KhipuError('Khipu no está configurado (falta KHIPU_API_KEY)', 503)
     datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
     req = urllib.request.Request(API + ruta, data=datos, method=metodo, headers={
-        'x-api-key': key, 'Content-Type': 'application/json', 'Accept': 'application/json',
+        'x-api-key': key.strip(), 'Content-Type': 'application/json', 'Accept': 'application/json',
+        'User-Agent': 'Kolevia/1.0 (+https://kolevia.cl)',
     })
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -71,7 +72,13 @@ def _request(metodo, ruta, cuerpo=None):
         codigo = detalle.get('error_code') if isinstance(detalle, dict) else None
         msg = (detalle.get('error_message') or detalle.get('message')) if isinstance(detalle, dict) else None
         logger.warning('Khipu %s %s -> %s %s', metodo, ruta, e.code, texto[:500])
-        raise KhipuError(msg or f'Khipu respondió {e.code}', e.code, detalle, codigo)
+        if not msg:
+            extra = texto.strip()[:200] if texto and not texto.lstrip().startswith('<') else ''
+            if e.code in (401, 403):
+                extra = ('credenciales rechazadas. Revisa que KHIPU_API_KEY en Railway sea la API Key '
+                         '(no la llave del cobrador) y que la cuenta tenga habilitado Pagos Automáticos')
+            msg = f'Khipu respondió {e.code}' + (f': {extra}' if extra else '')
+        raise KhipuError(msg, e.code, detalle, codigo)
     except urllib.error.URLError as e:
         raise KhipuError(f'No se pudo conectar con Khipu: {e.reason}', 502)
 
