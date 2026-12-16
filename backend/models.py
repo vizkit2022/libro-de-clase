@@ -579,6 +579,7 @@ class Subscription(db.Model):
             'mp_subscription_id': self.mp_subscription_id,
             'mp_payer_email': self.mp_payer_email,
             'proveedor': self.proveedor or 'mp',
+            'khipu_subscription_id': self.khipu_subscription_id,
             'start_date': self.start_date.isoformat() if self.start_date else None,
             'next_payment_date': self.next_payment_date.isoformat() if self.next_payment_date else None,
             'end_date': self.end_date.isoformat() if self.end_date else None,

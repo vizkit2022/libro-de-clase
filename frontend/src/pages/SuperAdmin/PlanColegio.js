@@ -18,12 +18,13 @@ const sumarDias = (iso, dias) => {
   return base.toISOString().slice(0, 10);
 };
 
-// Plan comercial del colegio: lo define el super admin y se publica en Mercado Pago.
+// Plan comercial del colegio: lo define el super admin; el colegio paga con Mercado Pago o Khipu.
 export default function PlanColegio({ schoolId, onCambio }) {
   const [datos, setDatos] = useState(null);
   const [form, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [cobrando, setCobrando] = useState(false);
 
   const cargar = useCallback(() => {
     axios.get(`/api/payments/schools/${schoolId}/plan`).then(r => {
@@ -48,7 +49,7 @@ export default function PlanColegio({ schoolId, onCambio }) {
       const avisos = r.data.avisos || [];
       setMsg(avisos.length
         ? { tipo: 'alerta', txt: avisos.join(' ') }
-        : { tipo: 'info', txt: 'Plan guardado y publicado en Mercado Pago.' });
+        : { tipo: 'info', txt: r.data.mp_configurado ? 'Plan guardado y publicado en Mercado Pago.' : 'Plan guardado.' });
       onCambio && onCambio();
     } catch (e) {
       setMsg({ tipo: 'peligro', txt: msgError(e, 'No se pudo guardar el plan') });
@@ -60,8 +61,23 @@ export default function PlanColegio({ schoolId, onCambio }) {
     try {
       const r = await axios.post(`/api/payments/schools/${schoolId}/plan/refrescar`);
       setDatos(r.data);
-      setMsg({ tipo: 'info', txt: 'Estado actualizado desde Mercado Pago.' });
+      setMsg({ tipo: 'info', txt: 'Estado actualizado.' });
     } catch (e) { setMsg({ tipo: 'peligro', txt: msgError(e) }); }
+  };
+
+  const cobrarKhipu = async (reintentar) => {
+    if (!window.confirm(reintentar
+      ? 'Se volverá a intentar el cobro de este período en la cuenta del colegio. ¿Continuar?'
+      : 'Se cobrará ahora el período en la cuenta del colegio con Khipu. ¿Continuar?')) return;
+    setCobrando(true); setMsg(null);
+    try {
+      const r = await axios.post(`/api/payments/schools/${schoolId}/khipu/cobrar`, { reintentar });
+      setDatos(r.data.plan);
+      setMsg(r.data.pago.payment_status === 'rejected'
+        ? { tipo: 'peligro', txt: `Khipu rechazó el cobro: ${r.data.pago.status_detail || 'sin detalle'}` }
+        : { tipo: 'info', txt: 'Cobro enviado a Khipu. Se confirma cuando el banco lo concilia.' });
+    } catch (e) { setMsg({ tipo: 'peligro', txt: msgError(e, 'No se pudo cobrar') }); }
+    setCobrando(false);
   };
 
   const copiar = () => {
@@ -75,6 +91,10 @@ export default function PlanColegio({ schoolId, onCambio }) {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const sub = datos.suscripcion;
+  const esKhipu = sub?.proveedor === 'khipu';
+  const medios = [datos.mp_configurado && 'Mercado Pago (tarjeta)',
+    datos.khipu_configurado && 'Khipu (cargo automático a la cuenta del colegio)'].filter(Boolean);
+  const rechazado = datos.pagos[0]?.payment_status === 'rejected';
   const acuerdo = <AcuerdoColegio schoolId={schoolId} colegio={datos.colegio?.nombre} />;
 
   return (
@@ -82,14 +102,16 @@ export default function PlanColegio({ schoolId, onCambio }) {
       <div className="pl-cab">
         <div>
           <h3>Plan y cobro</h3>
-          <p>El colegio paga con Mercado Pago. El primer cobro llega cuando termina la prueba.</p>
+          <p>{medios.length
+            ? `El colegio paga con ${medios.join(' o ')}. El primer cobro llega cuando termina la prueba.`
+            : 'No hay medio de pago en línea configurado.'}</p>
         </div>
         <EstadoPlan estado={datos.estado} dias={datos.plan.dias_prueba} />
       </div>
 
-      {!datos.mp_configurado && (
+      {!datos.mp_configurado && !datos.khipu_configurado && (
         <div className="ui-aviso ui-aviso-alerta">
-          Mercado Pago no está configurado en este servidor (falta MP_ACCESS_TOKEN). El plan se guarda,
+          Ni Mercado Pago ni Khipu están configurados en este servidor. El plan se guarda,
           pero no se puede cobrar.
         </div>
       )}
@@ -131,8 +153,15 @@ export default function PlanColegio({ schoolId, onCambio }) {
         {datos.init_point && (
           <button type="button" className="ui-btn" onClick={copiar}>Copiar link de suscripción</button>
         )}
-        {datos.mp_plan_id && (
-          <button type="button" className="ui-btn" onClick={refrescar}>Actualizar desde Mercado Pago</button>
+        {(datos.mp_plan_id || esKhipu) && (
+          <button type="button" className="ui-btn" onClick={refrescar}>
+            {esKhipu ? 'Actualizar desde Khipu' : 'Actualizar desde Mercado Pago'}
+          </button>
+        )}
+        {esKhipu && sub.status === 'authorized' && (
+          <button type="button" className="ui-btn" disabled={cobrando} onClick={() => cobrarKhipu(rechazado)}>
+            {cobrando ? 'Cobrando…' : rechazado ? 'Reintentar cobro' : 'Cobrar ahora'}
+          </button>
         )}
         <button type="button" className="ui-btn ui-btn-pri" onClick={guardar}
           disabled={guardando || !form.monto}>
@@ -142,7 +171,7 @@ export default function PlanColegio({ schoolId, onCambio }) {
 
       {sub && (
         <div className="pl-sub">
-          <b>Suscripción:</b> {ESTADO_COBRO[sub.status] || sub.status}
+          <b>Suscripción{esKhipu ? ' Khipu' : ' Mercado Pago'}:</b> {ESTADO_COBRO[sub.status] || sub.status}
           {sub.mp_payer_email && <> · {sub.mp_payer_email}</>}
           {sub.amount ? <> · {clp(sub.amount)}</> : null}
           {sub.next_payment_date && <> · próximo cobro {fecha(sub.next_payment_date)}</>}

@@ -78,7 +78,7 @@ export default function SubscriptionsPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ borderBottom: '2px solid #F3F0EC' }}>
-                {['Colegio', 'Tipo', 'Monto', 'Pagador', 'Estado', 'Inicio', 'Próx. Pago', 'ID MP'].map(h => (
+                {['Colegio', 'Tipo', 'Monto', 'Pagador', 'Estado', 'Inicio', 'Próx. Pago', 'Medio de pago'].map(h => (
                   <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: '#6B5446', fontWeight: 600, fontSize: 12 }}>{h}</th>
                 ))}
               </tr>
@@ -98,7 +98,8 @@ export default function SubscriptionsPage() {
                     {s.next_payment_date ? new Date(s.next_payment_date).toLocaleDateString('es-CL') : '-'}
                   </td>
                   <td style={{ padding: '13px 12px', color: '#D9D2CA', fontFamily: 'monospace', fontSize: 11 }}>
-                    {s.mp_subscription_id ? s.mp_subscription_id.substring(0, 12) + '…' : '-'}
+                    <span style={{ color: '#6B5446', fontFamily: 'inherit', fontSize: 12 }}>{s.proveedor === 'khipu' ? 'Khipu' : 'Mercado Pago'}</span>{' '}
+                    {(s.proveedor === 'khipu' ? s.khipu_subscription_id : s.mp_subscription_id)?.substring(0, 10) || ''}
                   </td>
                 </tr>
               ))}
@@ -110,20 +111,6 @@ export default function SubscriptionsPage() {
         )}
       </div>
 
-      {/* Info de configuración MP */}
-      <div style={{ marginTop: 24, background: '#FFF8E1', border: '1px solid #FFE29A', borderRadius: 16, padding: 20 }}>
-        <h4 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700, color: '#7A4B00' }}>⚙️ Configuración de Mercado Pago</h4>
-        <p style={{ margin: 0, fontSize: 13, color: '#7A4B00', lineHeight: 1.6 }}>
-          Para activar pagos reales, agrega las variables de entorno en tu archivo <code style={{ background: '#FFF0C7', padding: '2px 6px', borderRadius: 4 }}>.env</code>:
-        </p>
-        <pre style={{ background: '#FFF0C7', padding: '12px 16px', borderRadius: 10, fontSize: 12, margin: '10px 0 0', color: '#7A4B00', overflowX: 'auto' }}>
-{`MP_ACCESS_TOKEN=TEST-xxxxx-xxxx-xxxx-xxxx   # o APP_... para producción
-APP_BASE_URL=http://localhost:5008             # URL base de tu app`}
-        </pre>
-        <p style={{ margin: '10px 0 0', fontSize: 12, color: '#7A4B00' }}>
-          Obtén tus credenciales en: <a href="https://www.mercadopago.cl/developers/panel" target="_blank" rel="noreferrer" style={{ color: '#8A2846', fontWeight: 600 }}>mercadopago.cl/developers/panel</a>
-        </p>
-      </div>
     </div>
   );
 }

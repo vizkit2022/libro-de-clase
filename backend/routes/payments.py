@@ -355,10 +355,19 @@ def cambiar_fin_prueba(school, fin):
 @require_super_admin
 def refrescar_plan(school_id):
     school = School.query.get_or_404(school_id)
-    try:
-        mp.refrescar_desde_mp(school)
-    except mp.MercadoPagoError as e:
-        return _error_mp(e)
+    for sub in Subscription.query.filter(Subscription.school_id == school.id,
+                                         Subscription.proveedor == 'khipu',
+                                         Subscription.status.in_(('pending', 'authorized', 'paused'))):
+        try:
+            khipu.sincronizar_suscripcion(sub)
+        except khipu.KhipuError as e:
+            return jsonify({'error': f'Khipu: {e}'}), 502
+    db.session.commit()
+    if school.mp_plan_id and mp.configurado():
+        try:
+            mp.refrescar_desde_mp(school)
+        except mp.MercadoPagoError as e:
+            return _error_mp(e)
     return jsonify(plan_payload(school, True)), 200
 
 
