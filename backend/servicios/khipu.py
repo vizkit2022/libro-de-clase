@@ -86,6 +86,9 @@ def _request(metodo, ruta, cuerpo=None):
             if e.code in (401, 403):
                 extra = ('credenciales rechazadas. Revisa que KHIPU_API_KEY en Railway sea la API Key '
                          '(no la llave del cobrador) y que la cuenta tenga habilitado Pagos Automáticos')
+            if e.code == 404 and 'automatic-payment/subscription' in ruta and metodo == 'POST':
+                extra = ('Khipu no encontró el servicio de Pagos Automáticos de la cuenta. '
+                         'Pide a Khipu que termine de habilitar PAC para el cobrador')
             msg = f'Khipu respondió {e.code}' + (f': {extra}' if extra else '')
         raise KhipuError(msg, e.code, detalle, codigo)
     except urllib.error.URLError as e:
@@ -185,7 +188,7 @@ def suscribir_colegio(school, email):
     base = base_url()
     r = crear_suscripcion(
         f'Kolevia · {school.plan_nombre or "Plan"} · {school.name}', email,
-        _tope(school), _tope(school), referencia=f'KOLEVIA-{school.id}',
+        _tope(school), _tope(school),
         descripcion=f'Plan {school.plan_frecuencia or "mensual"} de Kolevia para {school.name}',
         notify_url=f'{base}/api/payments/khipu/webhook/suscripcion',
         return_url=f'{base}/plan?khipu=ok', cancel_url=f'{base}/plan?khipu=cancelado')
