@@ -47,7 +47,10 @@ def configurado():
 
 
 def base_url():
-    return (os.environ.get('APP_BASE_URL') or URL_POR_DEFECTO).rstrip('/')
+    url = (os.environ.get('APP_BASE_URL') or URL_POR_DEFECTO).strip().rstrip('/')
+    if not url.startswith('http'):
+        url = 'https://' + url
+    return url.replace('http://', 'https://', 1) if 'localhost' not in url else url
 
 
 def _request(metodo, ruta, cuerpo=None):
@@ -71,6 +74,8 @@ def _request(metodo, ruta, cuerpo=None):
             detalle = texto
         codigo = detalle.get('error_code') if isinstance(detalle, dict) else None
         msg = (detalle.get('error_message') or detalle.get('message')) if isinstance(detalle, dict) else None
+        if isinstance(detalle, dict) and not detalle.get('errors') and isinstance(detalle.get('_embedded'), dict):
+            detalle['errors'] = detalle['_embedded'].get('errors')
         if isinstance(detalle, dict) and detalle.get('errors'):
             partes = [f"{x.get('field', '')}: {x.get('message', '')}".strip(': ') if isinstance(x, dict) else str(x)
                       for x in detalle['errors']]
