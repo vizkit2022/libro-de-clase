@@ -71,6 +71,10 @@ def _request(metodo, ruta, cuerpo=None):
             detalle = texto
         codigo = detalle.get('error_code') if isinstance(detalle, dict) else None
         msg = (detalle.get('error_message') or detalle.get('message')) if isinstance(detalle, dict) else None
+        if isinstance(detalle, dict) and detalle.get('errors'):
+            partes = [f"{x.get('field', '')}: {x.get('message', '')}".strip(': ') if isinstance(x, dict) else str(x)
+                      for x in detalle['errors']]
+            msg = f"Khipu respondió {e.code}: {msg or 'datos inválidos'} ({'; '.join(partes)[:300]})"
         logger.warning('Khipu %s %s -> %s %s', metodo, ruta, e.code, texto[:500])
         if not msg:
             extra = texto.strip()[:200] if texto and not texto.lstrip().startswith('<') else ''
